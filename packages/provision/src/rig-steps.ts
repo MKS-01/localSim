@@ -18,7 +18,9 @@ export interface RigConfig {
   systemImage: string;
 }
 
-export const DEFAULT_SYSTEM_IMAGE = "system-images;android-36;google_apis;arm64-v8a";
+// Play Store variant: no adb root, but matches what a primary usually has, so it can be
+// copied over the bridge in seconds instead of downloaded on the rig.
+export const DEFAULT_SYSTEM_IMAGE = "system-images;android-36;google_apis_playstore;arm64-v8a";
 
 const sdkmanager = (args: string) =>
   `JAVA_HOME=${JAVA_HOME} sdkmanager --sdk_root=${ANDROID_SDK} ${args}`;
