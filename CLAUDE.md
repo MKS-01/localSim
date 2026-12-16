@@ -93,6 +93,12 @@ first public push.
     synced or committed.
   - Every privileged action (build, install, pair, unpair, secrets) is written to the
     rig's audit log.
+- **No personal details in logs or the repo.** Logs, the audit log, error messages and
+  test output identify machines by callsign and key fingerprint only: never a username,
+  real hostname, email, home-folder path or IP outside the bridge. Commits use the
+  GitHub noreply address. `scripts/check-private.sh` (run by `make check` and the local
+  pre-commit hook) blocks emails, home paths and keys; personal strings to block go in
+  the gitignored `.lsim/private-patterns`.
 - Every security control gets a test that proves the refusal (unpaired peer, wrong
   Origin, oversized frame, out-of-scope action).
 - Sample names use NATO callsigns (`rig-alpha`, `rig-bravo`), never real names.

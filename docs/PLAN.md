@@ -3,6 +3,19 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-17 · M0 step 2: reaching the rig
+
+### Decided
+
+- **Static bridge addresses:** rig `10.0.0.1/24`, primary `10.0.0.2/24`, no router.
+  Rejected: automatic `169.254.x.x` link-local, which can change across reboots and
+  left the two Macs on different subnets when only one side was set by hand.
+- **Rig setup in two parts, pulled forward from M1.** `scripts/rig-bootstrap.sh` runs
+  once by hand at each Mac (bridge address; on the rig, the primary's SSH key and a
+  Remote Login check), because nothing can reach the rig over SSH before it.
+  Everything else becomes idempotent steps in `packages/provision` behind
+  `lsim rig setup`, written as each step is first done on the rig in M0.
+
 ## 2026-12-17 · M0 step 1: mutual TLS confirmed
 
 ### Decided

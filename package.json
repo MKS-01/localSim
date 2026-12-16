@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "check": "bun run --filter '*' check && biome check .",
+    "check": "bun run --filter '*' check && biome check . && bash scripts/check-private.sh",
     "test": "bun test",
     "format": "biome check --write ."
   },

@@ -9,8 +9,13 @@ This session runs on the **primary**. A command run here did not run on the rig.
 
 ## Reaching the rig
 
-- Link: Thunderbolt Bridge (`bridge0`, IP). The rig's hostname and address get fixed in
-  M0; until then ask the user rather than guessing.
+- Link: Thunderbolt Bridge (`bridge0`), static IPv4 with no router: rig `10.0.0.1/24`,
+  primary `10.0.0.2/24`. Reach it as `ssh rig-alpha` (an alias in the user's
+  `~/.ssh/config`; key passphrase lives in the macOS Keychain). Plain `ssh` from the
+  primary runs on the rig with a minimal PATH: prefix `/opt/homebrew/bin`.
+- If `10.0.0.1` stops answering, check the rig's bridge address first
+  (`ifconfig bridge0`): macOS can drop back to a `169.254.x.x` link-local address,
+  and the two subnets then can't reach each other.
 - SSH is for provisioning and deploys only. Runtime traffic goes through `lsimd`'s
   mutual TLS, never over SSH tunnels.
 
