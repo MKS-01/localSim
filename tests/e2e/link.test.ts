@@ -24,7 +24,7 @@ beforeAll(() => {
   proxy = createProxy({
     port: 0,
     rig: { url: `https://127.0.0.1:${daemon.port}`, tls: mtlsClientOptions(alpha, rigId.cert) },
-    page: () => new Response("viewer"),
+    assets: (path) => (path === "/" ? new Response("viewer") : null),
   });
 });
 
@@ -64,7 +64,7 @@ test("a proxy holding an unpaired identity cannot reach lsimd", async () => {
   const rogue = createProxy({
     port: 0,
     rig: { url: `https://127.0.0.1:${daemon.port}`, tls: mtlsClientOptions(bravo, rigId.cert) },
-    page: () => new Response("viewer"),
+    assets: (path) => (path === "/" ? new Response("viewer") : null),
   });
   try {
     const login = await fetch(rogue.launchUrl(), { redirect: "manual" });

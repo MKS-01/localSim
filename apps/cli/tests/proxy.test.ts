@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { decodeVideoFrame, encodeVideoFrame } from "@localsim/protocol";
 import { mtlsClientOptions, mtlsServerOptions } from "@localsim/security";
 import { testIdentities } from "@localsim/security/testing";
 import { createProxy } from "../src/proxy/server.ts";
@@ -26,6 +27,16 @@ beforeAll(async () => {
         srv.upgrade(req, { data: undefined }) ? undefined : new Response(),
     },
     websocket: {
+      open(ws) {
+        // What a new viewer gets: junk, a frame with no key frame before it, then a key frame.
+        ws.send(new Uint8Array([9, 9, 9]));
+        ws.send(
+          encodeVideoFrame({ key: false, captureUs: 1, data: new Uint8Array([0, 0, 0, 1, 0x41]) }),
+        );
+        ws.send(
+          encodeVideoFrame({ key: true, captureUs: 2, data: new Uint8Array([0, 0, 0, 1, 0x65]) }),
+        );
+      },
       message(ws, raw) {
         const m = JSON.parse(String(raw));
         if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", id: m.id }));
@@ -35,10 +46,14 @@ beforeAll(async () => {
   proxy = createProxy({
     port: 0,
     rig: { url: `https://127.0.0.1:${rig.port}`, tls: mtlsClientOptions(alpha, rigId.cert) },
-    page: () =>
-      new Response("<!doctype html><title>viewer</title>", {
-        headers: { "content-type": "text/html" },
-      }),
+    assets: (path) =>
+      path === "/"
+        ? new Response("<!doctype html><title>viewer</title>", {
+            headers: { "content-type": "text/html" },
+          })
+        : path === "/main.js"
+          ? new Response("console.log(1)", { headers: { "content-type": "text/javascript" } })
+          : null,
   });
   base = `http://127.0.0.1:${proxy.server.port}`;
   host = `127.0.0.1:${proxy.server.port}`;
@@ -158,7 +173,9 @@ describe("stream WebSocket", () => {
     const { ws, opened } = await openWs({ cookie, origin });
     expect(opened).toBe(true);
     const reply = new Promise<string>((r) => {
-      ws.onmessage = (e) => r(String(e.data));
+      ws.onmessage = (e) => {
+        if (typeof e.data === "string") r(e.data);
+      };
     });
     ws.send(JSON.stringify({ type: "ping", id: 42 }));
     expect(JSON.parse(await reply)).toEqual({ type: "pong", id: 42 });
@@ -172,5 +189,37 @@ describe("stream WebSocket", () => {
     });
     ws.send(JSON.stringify({ type: "shell", cmd: "id" }));
     expect(await code).toBe(1008);
+  });
+});
+
+describe("viewer assets", () => {
+  test("are served only with a session", async () => {
+    expect((await fetch(`${base}/main.js`)).status).toBe(401);
+    const res = await get("/main.js");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  test("an unknown path is a 404", async () => {
+    expect((await get("/nope.js")).status).toBe(404);
+  });
+});
+
+describe("video relay", () => {
+  test("the browser gets only valid frames, starting at a key frame", async () => {
+    const { ws } = await openWs({ cookie, origin });
+    ws.binaryType = "arraybuffer";
+    const frames: boolean[] = [];
+    await new Promise<void>((resolve) => {
+      ws.onmessage = (e) => {
+        if (typeof e.data === "string") return;
+        const f = decodeVideoFrame(e.data as ArrayBuffer);
+        frames.push(f.ok && f.value.key);
+        resolve();
+      };
+    });
+    await Bun.sleep(30); // anything else that was going to arrive
+    expect(frames).toEqual([true]);
+    ws.close();
   });
 });

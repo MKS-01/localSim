@@ -8,6 +8,7 @@
         "@biomejs/biome": "^2.6.11",
         "@localsim/protocol": "workspace:*",
         "@localsim/security": "workspace:*",
+        "@localsim/stream": "workspace:*",
         "@types/bun": "latest",
         "typescript": "latest",
       },
@@ -18,6 +19,7 @@
         "@localsim/protocol": "workspace:*",
         "@localsim/provision": "workspace:*",
         "@localsim/security": "workspace:*",
+        "@localsim/viewer": "workspace:*",
         "ink": "^8.0.0",
         "react": "^19.3.1",
       },
@@ -30,11 +32,15 @@
       "dependencies": {
         "@localsim/protocol": "workspace:*",
         "@localsim/security": "workspace:*",
+        "@localsim/stream": "workspace:*",
       },
     },
     "apps/viewer": {
       "name": "@localsim/viewer",
       "dependencies": {
+        "@localsim/design-tokens": "workspace:*",
+        "@localsim/protocol": "workspace:*",
+        "@localsim/stream": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "zustand": "^5.1.0",

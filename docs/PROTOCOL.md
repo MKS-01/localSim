@@ -20,6 +20,7 @@ The contract between the `lsim` proxy (primary) and `lsimd` (rig). Source of tru
 |---|---|
 | JSON control message, either direction | 65,536 |
 | HTTP request body the proxy forwards | 65,536 |
+| Binary video frame (header + one access unit) | 2,097,152 |
 
 A message over a limit is refused before it is parsed.
 
@@ -36,8 +37,23 @@ refused.
 
 ## WebSocket `/v1/stream`
 
-Text messages are JSON control messages. Binary messages are reserved for video frames
-(H.264 Annex-B, defined when the stream lands).
+Text messages are JSON control messages. Binary messages are video frames, rig → primary.
+
+### Video frame (binary)
+
+| Bytes | Field |
+|---|---|
+| 0 | kind: `1` = video. Any other value is refused. |
+| 1 | flags: bit 0 = key frame (decodable alone, carries SPS and PPS). Other bits must be 0. |
+| 2–9 | capture time on the rig, microseconds since the Unix epoch, big-endian unsigned |
+| 10– | one H.264 access unit, Annex-B (start-code delimited) |
+
+- Baseline profile, no B-frames. The SPS carries a VUI with `max_num_reorder_frames = 0`,
+  so a decoder shows each frame the moment it is decoded (VideoToolbox writes no VUI;
+  `lsimd` adds one).
+- A new viewer's first frame is a key frame. A viewer that falls behind (over 512 KiB
+  unsent) has frames dropped, not queued, and resumes at the next key frame. The proxy
+  applies the same rule on its hop to the browser and drops any frame that fails to parse.
 
 | `type` | Direction | Fields |
 |---|---|---|

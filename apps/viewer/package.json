@@ -4,12 +4,16 @@
   "type": "module",
   "description": "Browser viewer served through the lsim proxy",
   "exports": {
-    ".": "./src/index.ts"
+    "./main": "./src/main.tsx",
+    "./worker": "./src/stream/worker.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@localsim/design-tokens": "workspace:*",
+    "@localsim/protocol": "workspace:*",
+    "@localsim/stream": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

@@ -12,6 +12,7 @@
     "format": "biome check --write ."
   },
   "devDependencies": {
+    "@localsim/stream": "workspace:*",
     "@localsim/protocol": "workspace:*",
     "@localsim/security": "workspace:*",
     "@biomejs/biome": "^2.6.11",

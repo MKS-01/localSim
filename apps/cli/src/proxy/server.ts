@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { LIMITS, parseControl } from "@localsim/protocol";
+import { decodeVideoFrame, LIMITS, parseControl } from "@localsim/protocol";
 import type { ServerWebSocket, TLSOptions } from "bun";
 
 export interface ProxyOptions {
@@ -11,8 +11,11 @@ export interface ProxyOptions {
     /** mTLS client options from @localsim/security: our identity + the pinned rig. */
     tls: TLSOptions;
   };
-  /** The viewer page, served only to a browser holding the session cookie. */
-  page: () => Response | Promise<Response>;
+  /**
+   * The viewer's files by path ("/" is the page), served only to a browser holding the
+   * session cookie. Returns null for an unknown path.
+   */
+  assets: (path: string) => Response | null | Promise<Response | null>;
 }
 
 const COOKIE = "lsim_session";
@@ -20,7 +23,12 @@ const COOKIE = "lsim_session";
 interface WsData {
   upstream: WebSocket | null;
   queue: string[];
+  /** True until the browser gets a key frame, and again after a dropped frame. */
+  needKey: boolean;
 }
+
+/** Past this much unsent data the browser is lagging: drop frames, never queue them. */
+export const MAX_BUFFERED_BYTES = 512 * 1024;
 
 function sameSecret(given: string | null | undefined, expected: string | null): boolean {
   if (!given || !expected) return false;
@@ -68,7 +76,7 @@ export function createProxy(opts: ProxyOptions) {
       const authed = sameSecret(cookieValue(req, COOKIE), session);
 
       if (url.pathname === "/" && req.method === "GET") {
-        if (authed) return withPageHeaders(await opts.page(), srv.port ?? opts.port);
+        if (authed) return asset(url.pathname, srv.port ?? opts.port);
         if (sameSecret(url.searchParams.get("t"), launch)) {
           launch = null; // single use: a leaked URL is worthless once opened
           return new Response(null, {
@@ -86,12 +94,13 @@ export function createProxy(opts: ProxyOptions) {
       if (!authed) return deny(401, "no session");
 
       if (url.pathname === "/ws/stream") {
-        return srv.upgrade(req, { data: { upstream: null, queue: [] } })
+        return srv.upgrade(req, { data: { upstream: null, queue: [], needKey: true } })
           ? undefined
           : deny(426, "expected a WebSocket upgrade");
       }
 
       if (url.pathname.startsWith("/api/")) return forward(req, url);
+      if (req.method === "GET") return asset(url.pathname, srv.port ?? opts.port);
       return deny(404, "not found");
     },
     websocket: {
@@ -104,7 +113,7 @@ export function createProxy(opts: ProxyOptions) {
           for (const m of ws.data.queue) up.send(m);
           ws.data.queue = [];
         };
-        up.onmessage = (e) => ws.send(e.data as string | ArrayBuffer);
+        up.onmessage = (e) => relayDown(ws, e.data as string | ArrayBuffer);
         up.onclose = (e) => ws.close(e.code === 1005 ? 1000 : e.code, e.reason);
         up.onerror = () => ws.close(1011, "rig unreachable");
       },
@@ -129,6 +138,11 @@ export function createProxy(opts: ProxyOptions) {
   const base = [`127.0.0.1:${server.port}`, `localhost:${server.port}`];
   hosts = new Set(base);
   origins = new Set(base.map((h) => `http://${h}`));
+
+  async function asset(path: string, port: number): Promise<Response> {
+    const res = await opts.assets(path);
+    return res ? withPageHeaders(res, port) : deny(404, "not found");
+  }
 
   async function forward(req: Request, url: URL): Promise<Response> {
     const length = Number(req.headers.get("content-length") ?? 0);
@@ -173,4 +187,25 @@ function withPageHeaders(res: Response, port: number): Response {
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "no-referrer");
   return new Response(res.body, { status: res.status, headers });
+}
+
+/**
+ * Rig -> browser. Text is a control message; binary must be a valid video frame. A
+ * lagging browser drops frames and resumes at the next key frame, so the picture is
+ * never stale.
+ */
+function relayDown(ws: ServerWebSocket<WsData>, data: string | ArrayBuffer): void {
+  if (typeof data === "string") {
+    if (parseControl(data).ok) ws.send(data);
+    return;
+  }
+  const frame = decodeVideoFrame(data);
+  if (!frame.ok) return;
+  const { key } = frame.value;
+  if (ws.data.needKey && !key) return;
+  if (ws.getBufferedAmount() > MAX_BUFFERED_BYTES || ws.send(data) <= 0) {
+    ws.data.needKey = true;
+    return;
+  }
+  ws.data.needKey = false;
 }

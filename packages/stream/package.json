@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Encoder bridge and H.264 framing",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./codec": "./src/codec.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p ."
