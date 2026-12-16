@@ -13,6 +13,7 @@
     "apps/cli": {
       "name": "@localsim/cli",
       "dependencies": {
+        "@localsim/provision": "workspace:*",
         "ink": "^8.0.0",
         "react": "^19.3.1",
       },
