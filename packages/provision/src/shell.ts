@@ -20,7 +20,16 @@ export function sshShell(host: string): RigShell {
   return {
     async run(command) {
       const proc = Bun.spawn(
-        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, `${RIG_PATH} ${command}`],
+        [
+          "ssh",
+          "-T",
+          "-o",
+          "BatchMode=yes",
+          "-o",
+          "ConnectTimeout=5",
+          host,
+          `${RIG_PATH} ${command}`,
+        ],
         { stdout: "pipe", stderr: "pipe", stdin: "ignore" },
       );
       const [stdout, stderr, code] = await Promise.all([

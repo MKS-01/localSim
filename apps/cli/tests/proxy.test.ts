@@ -96,6 +96,15 @@ describe("session", () => {
     expect(again.status).toBe(401);
   });
 
+  test("a browser prefetch does not spend the launch token", async () => {
+    const url = proxy.launchUrl();
+    const pre = await fetch(url, { redirect: "manual", headers: { "sec-purpose": "prefetch" } });
+    expect(pre.status).toBe(503);
+    expect(pre.headers.get("set-cookie")).toBeNull();
+    const real = await fetch(url, { redirect: "manual" });
+    expect(real.status).toBe(303);
+  });
+
   test("refuses the page without a session or with a guessed token", async () => {
     expect((await fetch(`${base}/`)).status).toBe(401);
     expect((await fetch(`${base}/?t=guess`)).status).toBe(401);

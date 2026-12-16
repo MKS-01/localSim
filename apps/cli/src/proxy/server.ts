@@ -77,6 +77,11 @@ export function createProxy(opts: ProxyOptions) {
 
       if (url.pathname === "/" && req.method === "GET") {
         if (authed) return asset(url.pathname, srv.port ?? opts.port);
+        // Chrome prefetches typed URLs; a prefetch must not spend the single-use token.
+        const prefetch = /prefetch|prerender/i.test(
+          `${req.headers.get("sec-purpose") ?? ""} ${req.headers.get("purpose") ?? ""}`,
+        );
+        if (prefetch) return deny(503, "prefetch ignored");
         if (sameSecret(url.searchParams.get("t"), launch)) {
           launch = null; // single use: a leaked URL is worthless once opened
           return new Response(null, {
