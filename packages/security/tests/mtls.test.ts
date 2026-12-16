@@ -1,38 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import tls from "node:tls";
 import { type Identity, mtlsClientOptions, mtlsServerOptions } from "../src/index.ts";
+import { testIdentities } from "../src/testing.ts";
 
-// Keys are generated per run: nothing secret-looking is ever committed.
-let dir: string;
-function makeIdentity(name: string): Identity {
-  const key = join(dir, `${name}.key`);
-  const cert = join(dir, `${name}.crt`);
-  const res = Bun.spawnSync([
-    "openssl",
-    "req",
-    "-x509",
-    "-newkey",
-    "ec",
-    "-pkeyopt",
-    "ec_paramgen_curve:P-256",
-    "-nodes",
-    "-days",
-    "1",
-    "-subj",
-    `/CN=${name}`,
-    "-addext",
-    "subjectAltName=IP:127.0.0.1",
-    "-keyout",
-    key,
-    "-out",
-    cert,
-  ]);
-  if (res.exitCode !== 0) throw new Error(`openssl failed: ${res.stderr.toString()}`);
-  return { key: readFileSync(key, "utf8"), cert: readFileSync(cert, "utf8") };
-}
+const ids = testIdentities();
+const makeIdentity = ids.make;
 
 let rig: Identity;
 let alpha: Identity; // the paired primary
@@ -70,7 +42,6 @@ function attempt(opts: tls.ConnectionOptions): Promise<Outcome> {
 }
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "lsim-mtls-"));
   rig = makeIdentity("rig-alpha");
   alpha = makeIdentity("alpha");
   bravo = makeIdentity("bravo");
@@ -84,7 +55,7 @@ beforeAll(() => {
 
 afterAll(() => {
   server?.stop(true);
-  rmSync(dir, { recursive: true, force: true });
+  ids.cleanup();
 });
 
 describe("mtls", () => {

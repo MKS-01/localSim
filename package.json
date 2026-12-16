@@ -7,11 +7,13 @@
     "packages/*"
   ],
   "scripts": {
-    "check": "bun run --filter '*' check && biome check . && bash scripts/check-private.sh",
+    "check": "bun run --filter '*' check && tsc --noEmit -p tests && biome check . && bash scripts/check-private.sh",
     "test": "bun test",
     "format": "biome check --write ."
   },
   "devDependencies": {
+    "@localsim/protocol": "workspace:*",
+    "@localsim/security": "workspace:*",
     "@biomejs/biome": "^2.6.11",
     "@types/bun": "latest",
     "typescript": "latest"

@@ -48,6 +48,7 @@ packages/provision/    lsim rig setup + doctor checks: idempotent steps (brew, B
 packages/design-tokens/  platform pair: UI blue #4da3ff, Android green #3ddc84 (Android only), success teal #2fc7c7
 native/lsim-helper/    Swift package: VideoToolbox encoder; simulator capture + HID (M3). Private Apple APIs live only here
 spikes/m0-stream/      throwaway M0 spike; nothing imports from spikes/
+tests/e2e/            end-to-end tests: the one place both apps meet (proxy -> lsimd on loopback)
 samples/nitro-sample/  NitroUI sample app + its lsim.toml: the test fixture, not part of the tool
 scripts/               one-off helpers (bridge check, iperf3)
 docs/                  PLAN.md (decision log), PROTOCOL.md (wire contract), ARCHITECTURE.md (once code exists)

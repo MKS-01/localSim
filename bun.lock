@@ -6,6 +6,8 @@
       "name": "localsim",
       "devDependencies": {
         "@biomejs/biome": "^2.6.11",
+        "@localsim/protocol": "workspace:*",
+        "@localsim/security": "workspace:*",
         "@types/bun": "latest",
         "typescript": "latest",
       },
@@ -13,7 +15,9 @@
     "apps/cli": {
       "name": "@localsim/cli",
       "dependencies": {
+        "@localsim/protocol": "workspace:*",
         "@localsim/provision": "workspace:*",
+        "@localsim/security": "workspace:*",
         "ink": "^8.0.0",
         "react": "^19.3.1",
       },
@@ -23,6 +27,10 @@
     },
     "apps/daemon": {
       "name": "@localsim/daemon",
+      "dependencies": {
+        "@localsim/protocol": "workspace:*",
+        "@localsim/security": "workspace:*",
+      },
     },
     "apps/viewer": {
       "name": "@localsim/viewer",
