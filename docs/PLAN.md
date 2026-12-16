@@ -3,6 +3,25 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-17 · M0 step 1: mutual TLS confirmed
+
+### Decided
+
+- **Bun's TLS server enforces client certificates**, so the Noise fallback is dropped.
+  `mtlsServerOptions` in `packages/security` sets `requestCert`, `rejectUnauthorized`
+  and `ca` = the pinned peers' certificates only (this replaces the public root store).
+  The tests in `packages/security/tests/mtls.test.ts` prove the refusals: an unpaired
+  peer, no certificate, TLS 1.2 and plain HTTP. Each one was checked to fail when its
+  control is removed.
+- **TLS 1.3 only** through the typed `secureOptions` (`SSL_OP_NO_TLSv1*`). Bun accepts
+  TLS 1.2 by default. Its untyped `minVersion` works only as the number `0x0304`; the
+  Node-style string `"TLSv1.3"` throws.
+- Traps found: in TLS 1.3 the server checks the client certificate after the handshake,
+  so a refused client sees the connection close, not a handshake error. Bun also asks
+  for a certificate whenever `ca` and `rejectUnauthorized` are set, even with
+  `requestCert` off, contrary to its type docs. An empty pinned list throws rather than
+  risk falling back to the public roots.
+
 ## 2026-12-17 · Stack and pairing
 
 ### Decided
