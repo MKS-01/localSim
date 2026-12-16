@@ -1,12 +1,18 @@
 // The stream path, entirely off the main thread: WebSocket -> WebCodecs -> OffscreenCanvas.
 // React never sees a frame; it gets a stats message twice a second.
-import { decodeVideoFrame } from "@localsim/protocol";
+import { decodeVideoFrame, parseControl } from "@localsim/protocol";
 import { codecString } from "@localsim/stream/codec";
-import type { StartMessage, StatsMessage, StreamStatus } from "./messages.ts";
+import type {
+  InputMessage,
+  ShotRequest,
+  StartMessage,
+  StreamStatus,
+  WorkerOut,
+} from "./messages.ts";
 
 const scope = self as unknown as {
-  postMessage(m: StatsMessage): void;
-  onmessage: ((e: MessageEvent<StartMessage>) => void) | null;
+  postMessage(m: WorkerOut): void;
+  onmessage: ((e: MessageEvent<StartMessage | InputMessage | ShotRequest>) => void) | null;
 };
 
 /** Frames waiting in the decoder past this means we are behind: skip to the next key frame. */
@@ -95,9 +101,13 @@ async function onFrame(buf: ArrayBuffer): Promise<void> {
   );
 }
 
+// The open socket, for input. Input is never queued: a tap sent late is worse than lost.
+let socket: WebSocket | null = null;
+
 function connect(url: string): void {
   status = "connecting";
   const ws = new WebSocket(url);
+  socket = ws;
   ws.binaryType = "arraybuffer";
   let pingTimer: ReturnType<typeof setInterval> | undefined;
   let nextPing = 0;
@@ -113,11 +123,19 @@ function connect(url: string): void {
   };
   ws.onmessage = (e) => {
     if (typeof e.data === "string") {
-      const m = JSON.parse(e.data) as { type: string; id: number };
-      const sent = pings.get(m.id);
-      if (m.type === "pong" && sent !== undefined) {
-        rttMs = performance.now() - sent;
-        pings.delete(m.id);
+      // The proxy already schema-checked this; parse again rather than trust a cast.
+      const m = parseControl(e.data);
+      if (!m.ok) return;
+      if (m.value.type === "pong") {
+        const sent = pings.get(m.value.id);
+        if (sent !== undefined) {
+          rttMs = performance.now() - sent;
+          pings.delete(m.value.id);
+        }
+      } else if (m.value.type === "log") {
+        scope.postMessage({ type: "logs", lines: m.value.lines });
+      } else if (m.value.type === "notice") {
+        scope.postMessage({ type: "notice", level: m.value.level, text: m.value.text });
       }
       return;
     }
@@ -152,6 +170,17 @@ setInterval(() => {
 }, 500);
 
 scope.onmessage = (e) => {
+  if (e.data.type === "input") {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(e.data.message));
+    return;
+  }
+  if (e.data.type === "shot") {
+    const drawn = canvas && canvas.width > 0 && status === "streaming";
+    (drawn ? canvas.convertToBlob({ type: "image/png" }) : Promise.resolve(null))
+      .catch(() => null)
+      .then((png) => scope.postMessage({ type: "shot", png }));
+    return;
+  }
   if (e.data.type !== "start") return;
   canvas = e.data.canvas;
   const c = canvas.getContext("2d", { alpha: false, desynchronized: true });

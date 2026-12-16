@@ -51,7 +51,9 @@ Text messages are JSON control messages. Binary messages are video frames, rig �
 - Baseline profile, no B-frames. The SPS carries a VUI with `max_num_reorder_frames = 0`,
   so a decoder shows each frame the moment it is decoded (VideoToolbox writes no VUI;
   `lsimd` adds one).
-- A new viewer's first frame is a key frame. A viewer that falls behind (over 512 KiB
+- A new viewer's first frame is a key frame: `lsimd` replays the frames since the last
+  key frame on connect, so a still screen shows at once. While the source is idle,
+  `lsimd` repeats the last picture at 10 fps. A viewer that falls behind (over 512 KiB
   unsent) has frames dropped, not queued, and resumes at the next key frame. The proxy
   applies the same rule on its hop to the browser and drops any frame that fails to parse.
 
@@ -59,6 +61,25 @@ Text messages are JSON control messages. Binary messages are video frames, rig �
 |---|---|---|
 | `ping` | primary → rig | `id`: non-negative integer |
 | `pong` | rig → primary | `id`: the ping's `id` |
+| `touch` | primary → rig | `id`: finger 0–9; `x`, `y`: position as a fraction of the screen, 0–1; `down`: `true` while pressed, `false` on release |
+| `key` | primary → rig | `key`: a web key name (`"a"`, `"Enter"`, `"GoBack"`, `"GoHome"`, `"AppSwitch"`), 1–24 printable ASCII characters |
+| `rotate` | primary → rig | `to`: `"portrait"` or `"landscape"` |
+| `openUrl` | primary → rig | `url`: up to 2000 characters, a scheme then no whitespace, quotes, backslashes or backticks |
+| `app` | primary → rig | `action`: `launch`, `stop`, `clear` or `uninstall`; `package`: an Android application id (dot-separated identifiers, ≤ 128 chars) |
+| `notice` | rig → primary | `level`: `info` or `error`; `text`: ≤ 500 characters. The answer to one `rotate`, `openUrl` or `app`, sent to the viewer that asked |
+| `log` | rig → primary | `lines`: up to 200 of `{ t, level, tag, pid, msg }`: `t` ms since the epoch (device clock), `level` one of `V D I W E F`, `tag` ≤ 64 chars, `msg` ≤ 1000 chars (the rig cuts longer ones) |
+
+Touch coordinates are fractions so the viewer needs no device size; `lsimd` scales them
+to the device's pixels, following the picture's orientation. Input and actions go only
+to the device the stream shows. No message can carry a command or a file: `openUrl` and
+`app` values are checked against the patterns above at the proxy and again in `lsimd`
+before they are single-quoted into the device's shell. `app` and `openUrl` are written to
+the rig's audit log (time, action, target, result).
+
+`lsimd` sends `log` batches every 100 ms and replays its last 500 lines to a viewer that
+connects. When the device rotates, the picture changes shape and the stream restarts at
+the new size with a key frame. A viewer that sends `log` or `notice` is closed with
+`1008`.
 
 An unknown `type`, an extra key, non-JSON or an oversized message closes the socket with
 code `1008` (policy violation). The proxy applies the same check before forwarding, so

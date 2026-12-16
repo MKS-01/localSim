@@ -82,6 +82,28 @@ test("a new viewer starts at a key frame and then gets every frame", async () =>
   ws.close();
 });
 
+test("a viewer joining a still screen is caught up from the last key frame", async () => {
+  // The previous test left key 2, then 3 and 4. No new frames come: the screen is still.
+  const ws = new WebSocket(`wss://127.0.0.1:${daemon.port}/v1/stream`, {
+    tls: mtlsClientOptions(alpha, rig.cert),
+  });
+  ws.binaryType = "arraybuffer";
+  const got: Array<[boolean, number]> = [];
+  await new Promise<void>((resolve) => {
+    ws.onmessage = (e) => {
+      const f = decodeVideoFrame(e.data as ArrayBuffer);
+      if (f.ok) got.push([f.value.key, f.value.data.at(-1) ?? -1]);
+      if (got.length === 3) resolve();
+    };
+  });
+  expect(got).toEqual([
+    [true, 2],
+    [false, 3],
+    [false, 4],
+  ]);
+  ws.close();
+});
+
 describe("sendFrame (drop, never queue)", () => {
   function fakeSocket(buffered: number, sendResult: number) {
     const sent: Uint8Array[] = [];

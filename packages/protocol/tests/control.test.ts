@@ -71,3 +71,77 @@ describe("video frames", () => {
     expect(decodeVideoFrame(new Uint8Array(LIMITS.videoFrameBytes + 1)).ok).toBe(false);
   });
 });
+
+describe("input messages", () => {
+  test("accepts a touch and a key", () => {
+    expect(parseControl('{"type":"touch","id":0,"x":0.5,"y":0.25,"down":true}').ok).toBe(true);
+    expect(parseControl('{"type":"key","key":"GoBack"}').ok).toBe(true);
+  });
+
+  test("refuses a touch off the screen, a bad finger id or extra fields", () => {
+    expect(parseControl('{"type":"touch","id":0,"x":1.5,"y":0,"down":true}').ok).toBe(false);
+    expect(parseControl('{"type":"touch","id":10,"x":0,"y":0,"down":true}').ok).toBe(false);
+    expect(parseControl('{"type":"touch","id":0,"x":0,"y":0,"down":true,"cmd":"rm"}').ok).toBe(
+      false,
+    );
+  });
+
+  test("refuses an empty, overlong or non-printable key", () => {
+    expect(parseControl('{"type":"key","key":""}').ok).toBe(false);
+    expect(parseControl(`{"type":"key","key":"${"a".repeat(25)}"}`).ok).toBe(false);
+    expect(parseControl('{"type":"key","key":"\\u0000"}').ok).toBe(false);
+  });
+});
+
+describe("log messages", () => {
+  const line = { t: 1, level: "I", tag: "MovieShelf", pid: 42, msg: "hello" };
+
+  test("accepts a batch of lines", () => {
+    expect(parseControl(JSON.stringify({ type: "log", lines: [line, line] })).ok).toBe(true);
+  });
+
+  test("refuses an unknown level, an overlong message or extra fields", () => {
+    const bad = (l: object) => parseControl(JSON.stringify({ type: "log", lines: [l] })).ok;
+    expect(bad({ ...line, level: "X" })).toBe(false);
+    expect(bad({ ...line, msg: "a".repeat(1001) })).toBe(false);
+    expect(bad({ ...line, extra: 1 })).toBe(false);
+  });
+
+  test("refuses too many lines in one message", () => {
+    const lines = Array.from({ length: 201 }, () => line);
+    expect(parseControl(JSON.stringify({ type: "log", lines })).ok).toBe(false);
+  });
+});
+
+describe("device actions", () => {
+  const ok = (m: object) => parseControl(JSON.stringify(m)).ok;
+
+  test("accepts rotate, a URL, an app action and a notice", () => {
+    expect(ok({ type: "rotate", to: "landscape" })).toBe(true);
+    expect(ok({ type: "openUrl", url: "https://example.com/a?b=c&d=1#x" })).toBe(true);
+    expect(ok({ type: "openUrl", url: "movieshelf://film/nosferatu" })).toBe(true);
+    expect(ok({ type: "app", action: "launch", package: "dev.localsim.movieshelf" })).toBe(true);
+    expect(ok({ type: "notice", level: "error", text: "app not installed" })).toBe(true);
+  });
+
+  test("refuses a URL that could break out of the device shell", () => {
+    for (const url of [
+      "https://x.y/'; reboot; '",
+      'https://x.y/"a"',
+      "https://x.y/`id`",
+      "https://x.y/a b",
+      "https://x.y/a\\nb",
+      "no-scheme-here",
+      `https://x.y/${"a".repeat(2001)}`,
+    ]) {
+      expect(ok({ type: "openUrl", url })).toBe(false);
+    }
+  });
+
+  test("refuses a bad package name or unknown action", () => {
+    expect(ok({ type: "app", action: "launch", package: "a; rm -rf /" })).toBe(false);
+    expect(ok({ type: "app", action: "launch", package: "nodots" })).toBe(false);
+    expect(ok({ type: "app", action: "install", package: "dev.localsim.movieshelf" })).toBe(false);
+    expect(ok({ type: "rotate", to: "upside-down" })).toBe(false);
+  });
+});

@@ -3,12 +3,14 @@ import {
   encodeVideoFrame,
   type Hello,
   LIMITS,
+  type LogLine,
   PROTOCOL_VERSION,
   parseControl,
 } from "@localsim/protocol";
 import { type Identity, mtlsServerOptions } from "@localsim/security";
 import type { EncodedFrame } from "@localsim/stream";
 import type { Server, ServerWebSocket } from "bun";
+import type { Audit } from "./audit/log.ts";
 
 export interface DaemonOptions {
   /** One concrete IP: the bridge address (or loopback in tests). Never a wildcard. */
@@ -22,6 +24,28 @@ export interface DaemonOptions {
   version: string;
   /** Encoded frames to send to every viewer on /v1/stream. */
   video?: AsyncIterable<EncodedFrame>;
+  /** Device log lines, sent to every viewer in batches. */
+  logs?: AsyncIterable<LogLine>;
+  /** Where touch and key messages go; without it they are accepted and ignored. */
+  input?: {
+    touch(id: number, x: number, y: number, down: boolean): void;
+    key(key: string): void;
+  };
+  /** Device actions; each answers the asking viewer with a notice. Without it they are refused. */
+  actions?: DeviceActions;
+  /** Where privileged actions are recorded. */
+  audit?: Audit;
+}
+
+export interface ActionResult {
+  ok: boolean;
+  text: string;
+}
+
+export interface DeviceActions {
+  rotate(to: "portrait" | "landscape"): Promise<ActionResult>;
+  openUrl(url: string): Promise<ActionResult>;
+  app(action: "launch" | "stop" | "clear" | "uninstall", pkg: string): Promise<ActionResult>;
 }
 
 const WILDCARDS = new Set(["0.0.0.0", "::", "::0", "0:0:0:0:0:0:0:0"]);
@@ -67,6 +91,9 @@ export function createDaemon(opts: DaemonOptions) {
     rig: opts.rig,
   };
   const viewers = new Set<ServerWebSocket<Viewer>>();
+  // The frames since the last key frame. Screen-change sources (the emulator) send nothing
+  // while the picture is still, so a new viewer is caught up from this instead of waiting.
+  let gop: Uint8Array[] = [];
 
   const server = Bun.serve<Viewer>({
     hostname: opts.bind,
@@ -84,6 +111,8 @@ export function createDaemon(opts: DaemonOptions) {
       maxPayloadLength: LIMITS.controlMessageBytes,
       open(ws) {
         viewers.add(ws);
+        for (const [i, bytes] of gop.entries()) sendFrame(ws, i === 0, bytes);
+        for (const text of logBatches(history)) ws.send(text);
       },
       close(ws) {
         viewers.delete(ws);
@@ -95,7 +124,33 @@ export function createDaemon(opts: DaemonOptions) {
           ws.close(1008, msg.reason);
           return;
         }
-        if (msg.value.type === "ping") ws.send(JSON.stringify({ type: "pong", id: msg.value.id }));
+        const m = msg.value;
+        if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", id: m.id }));
+        else if (m.type === "touch") opts.input?.touch(m.id, m.x, m.y, m.down);
+        else if (m.type === "key") opts.input?.key(m.key);
+        else if (m.type === "rotate" || m.type === "openUrl" || m.type === "app") {
+          const notice = (level: "info" | "error", text: string) =>
+            ws.send(JSON.stringify({ type: "notice", level, text: text.slice(0, 500) }));
+          const actions = opts.actions;
+          if (!actions) {
+            notice("error", "This rig's source has no device actions.");
+            return;
+          }
+          const [action, target, run] =
+            m.type === "rotate"
+              ? ["rotate", m.to, () => actions.rotate(m.to)]
+              : m.type === "openUrl"
+                ? ["openUrl", m.url, () => actions.openUrl(m.url)]
+                : [`app.${m.action}`, m.package, () => actions.app(m.action, m.package)];
+          run()
+            .catch((e: unknown): ActionResult => ({ ok: false, text: (e as Error).message }))
+            .then((r) => {
+              opts.audit?.({ action, target, ok: r.ok });
+              notice(r.ok ? "info" : "error", r.text);
+            });
+        } else if (m.type === "log" || m.type === "notice") {
+          ws.close(1008, `${m.type} is rig -> primary only`);
+        }
       },
     },
   });
@@ -104,16 +159,63 @@ export function createDaemon(opts: DaemonOptions) {
     const video = opts.video;
     void (async () => {
       for await (const f of video) {
-        if (viewers.size === 0) continue;
         const bytes = encodeVideoFrame({
           key: f.key,
           captureUs: Date.now() * 1000,
           data: f.annexb,
         });
+        if (f.key) gop = [bytes];
+        else if (gop.length > 0) gop.push(bytes);
         for (const ws of viewers) sendFrame(ws, f.key, bytes);
       }
     })().catch((e) => console.error(`lsimd: video source stopped: ${(e as Error).message}`));
   }
 
+  // Logs: a bounded history for new viewers, and a 100 ms flush to everyone connected.
+  const history: LogLine[] = [];
+  let pending: LogLine[] = [];
+  if (opts.logs) {
+    const logs = opts.logs;
+    void (async () => {
+      for await (const line of logs) {
+        history.push(line);
+        if (history.length > LOG_HISTORY) history.splice(0, history.length - LOG_HISTORY);
+        pending.push(line);
+      }
+    })().catch((e) => console.error(`lsimd: log source stopped: ${(e as Error).message}`));
+    const flush = setInterval(() => {
+      if (pending.length === 0) return;
+      const batch = pending;
+      pending = [];
+      if (viewers.size === 0) return;
+      for (const text of logBatches(batch)) for (const ws of viewers) ws.send(text);
+    }, 100);
+    flush.unref(); // never what keeps the process alive
+  }
+
   return server;
+}
+
+export const LOG_HISTORY = 500;
+// Headroom under the control limit for the envelope and JSON escaping.
+const LOG_BATCH_BYTES = LIMITS.controlMessageBytes - 4096;
+
+/** Splits lines into `log` messages that each fit the wire's size and count limits. */
+export function logBatches(lines: readonly LogLine[]): string[] {
+  const out: string[] = [];
+  let batch: LogLine[] = [];
+  let bytes = 0;
+  const emit = () => {
+    if (batch.length) out.push(JSON.stringify({ type: "log", lines: batch }));
+    batch = [];
+    bytes = 0;
+  };
+  for (const line of lines) {
+    const size = new TextEncoder().encode(JSON.stringify(line)).byteLength + 1;
+    if (batch.length >= LIMITS.logLinesPerMessage || bytes + size > LOG_BATCH_BYTES) emit();
+    batch.push(line);
+    bytes += size;
+  }
+  emit();
+  return out;
 }

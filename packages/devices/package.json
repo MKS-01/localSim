@@ -8,5 +8,10 @@
   },
   "scripts": {
     "check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@localsim/protocol": "workspace:*",
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1"
   }
 }
