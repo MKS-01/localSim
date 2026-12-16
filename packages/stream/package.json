@@ -1,0 +1,12 @@
+{
+  "name": "@localsim/stream",
+  "private": true,
+  "type": "module",
+  "description": "Encoder bridge and H.264 framing",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p ."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@localsim/builds",
+  "private": true,
+  "type": "module",
+  "description": "lsim.toml recipes, source sync, build runner, artifacts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p ."
+  }
+}

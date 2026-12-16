@@ -1,0 +1,12 @@
+{
+  "name": "@localsim/link",
+  "private": true,
+  "type": "module",
+  "description": "Bridge detection, discovery, tunnels, remote adb",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p ."
+  }
+}

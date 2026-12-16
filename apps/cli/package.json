@@ -1,0 +1,19 @@
+{
+  "name": "@localsim/cli",
+  "private": true,
+  "type": "module",
+  "description": "lsim: the CLI on the primary Mac",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "ink": "^8.0.0",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4"
+  }
+}

@@ -1,0 +1,120 @@
+# localSim plan
+
+Decision log and dated plan, newest first. Canvas with the reasoning, architecture
+and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
+
+## 2026-12-17 · Stack and pairing
+
+### Decided
+
+- **Pairing by numeric comparison**, replacing SPAKE2. The user opens pairing at the rig.
+  The two Macs exchange public keys over TLS, and each shows 6 digits derived from both
+  keys and fresh nonces. The user confirms the match on the rig. An attacker in the
+  middle holds different keys, so the digits differ. The method is Bluetooth's numeric
+  comparison. Rejected: SPAKE2, which has no well-tested JavaScript library, so we would
+  be writing our own crypto.
+- **Stack approved:**
+
+  | Layer | Choice |
+  |---|---|
+  | Runtime / language | Bun 1.4, TypeScript 7 (strict) |
+  | Daemon | `Bun.serve` with its built-in router, TLS and WebSocket; no web framework |
+  | API | JSON over HTTPS for commands; a WebSocket for the stream (binary) and events (JSON) |
+  | Message checking | Zod 4; `docs/PROTOCOL.md` generated from its JSON Schema |
+  | CLI | Ink + `util.parseArgs`, compiled with `bun build --compile` |
+  | Viewer | React 19 on Bun's bundler, Zustand, no router, CSS Modules + `tokens.css`, inline SVG icons |
+  | Video | Swift helper: emulator gRPC frames → VideoToolbox → Unix socket → `lsimd` → WebSocket → WebCodecs in a worker. M0 may use ffmpeg `h264_videotoolbox` for the first pixels |
+  | Keychain, Bonjour | Swift helper (Security and Network frameworks) |
+  | Crypto | Bun WebCrypto / `node:crypto` only |
+  | Sync | Homebrew GNU rsync (macOS ships openrsync) |
+  | Quality | Biome (lint + format, not markdown), `bun test`; browser end-to-end tests in M1 |
+  | Later | GitHub Actions on macOS runners; codesigned, notarised arm64 releases; Homebrew tap |
+
+## 2026-12-16 · Planning
+
+### Decided
+
+- **Name:** localSim, with the `lsim` CLI and the `lsimd` rig daemon. Rejected: Deskfarm,
+  Simrig, Pitwall.
+- **Hardware:** the rig is a MacBook Pro M1 Pro (32 GB) and the primary is an M5 Pro
+  (48 GB). Apple silicon on both, so arm64 emulator images run natively and iOS is
+  possible on the rig.
+- **Link:** a Thunderbolt Bridge carrying plain IP. LAN later on the same code path.
+  Rejected: a custom Thunderbolt protocol (no gain, and it locks out LAN).
+- **Video:** VideoToolbox H.264 on the rig → binary WebSocket → WebCodecs in the browser.
+  Rejected for now: WebRTC (built for lossy internet paths, adds a jitter buffer;
+  revisit for use away from the desk). MJPEG (bandwidth, no inter-frame coding).
+- **Rig daemon:** Bun, plus one Swift helper where Apple frameworks demand it.
+- **CLI:** Bun + Ink, a compiled binary.
+- **Viewer:** React 19 on Bun's built-in server and bundler, desktop browsers only for
+  now. The video canvas runs outside React's render path. Rejected: Vue (fine, but
+  wants Vite beside Bun) and a native viewer app.
+- **Sample app:** NitroUI, used only as the test fixture. A React Native sample comes in
+  M4 to prove the tool ignores the framework.
+- **Android tools:** expose the rig's adb through the link so Studio, Maestro and
+  appscreenmap see the emulator as local.
+- **Build sync:** rsync over the link, .gitignore-aware, with dependencies installed on
+  the rig. Rejected: git push (needs a commit), NFS/SMB (Gradle and Metro dislike
+  network file systems).
+- **Licence and openness:** Apache-2.0. The plan is to open-source it on GitHub (MKS-01)
+  once M0–M1 prove out, so nothing personal, no secrets and no real names in the repo from
+  day one.
+- **Palette: "platform pair".** Ghost's dark base with Xcode blue `#4da3ff` as the UI accent.
+  Android green `#3ddc84` marks Android devices and jobs only; iOS items use the blue.
+  Success moves from green to teal `#2fc7c7` and always carries a ✓ so it never relies on
+  colour alone. This is a deliberate exception to Ghost's one-accent rule, because the colour
+  carries information (which platform). Rejected: violet, magenta, ember, lime, amber, mono.
+- **Security model** (canvas board 10). Recipes are shell commands, so `lsimd` is
+  treated as remote shell access and defended in layers:
+  1. Reach: bind to the bridge only.
+  2. Identity: mutual TLS 1.3 with keys pinned at pairing. Pairing opens only at the rig,
+     for 2 minutes, by numeric comparison (see below), with 3 tries.
+  3. Scope: view, control, install, build and admin, granted per paired machine.
+  4. Containment: builds and emulators run as the `_lsim` standard user, and signing keys
+     sit in its keychain.
+  5. Trace: an audit log and one-command unpair.
+
+  The browser reaches the rig only through the CLI's loopback proxy, with Host and Origin
+  checks, against CSRF and DNS rebinding. adb and tunnels never touch a network interface.
+  Doctor requires FileVault and a screen lock on the rig. Rejected: a bearer token over
+  plain HTTP (one leak equals a shell), and the browser connecting to the rig directly
+  (it can't pin keys and is open to DNS rebinding). Open: M0 must confirm that Bun's TLS
+  server enforces client certificates; the fallback is a Noise handshake over the
+  WebSocket. Limits: this does not defend against a compromised primary or someone who
+  knows the rig's login password.
+- **Rig setup:** `lsim rig setup` runs from the primary over SSH and installs everything that
+  can be scripted: Homebrew, Bun, a JDK, the Android SDK, emulator, system images and AVDs, and
+  turns sleep off. It is idempotent and `lsim doctor` verifies it. Manual, once, at the rig:
+  turn on Remote Login, accept the SDK licences and give sudo, sign in with an Apple ID to
+  download Xcode (M3), and grant Screen Recording (M3; macOS allows only a person to grant
+  it). It is a CLI command, not a Claude skill, so open-source users get it too; a thin
+  project skill can wrap it for agent use. Lands in M1.
+
+### Pending the user's confirmation
+
+- **Android first** (M0–M2), iOS in M3. Reason: the emulator is headless with a
+  documented gRPC API for frames and input. iOS needs private CoreSimulator APIs and
+  signing.
+- **Builds in M2:** debug only, or release-signed too?
+
+### Roadmap
+
+- **M0 · spike:** pixels across the cable (below).
+- **M1 · the Android loop:** rig setup, pair, doctor, devices, boot, open; a viewer with input and
+  logcat; remote adb; replace ffmpeg with the Swift encoder.
+- **M2 · builds:** lsim.toml recipes, rsync, warm Gradle, .apk/.aab, install and QR; a
+  dev-server tunnel; the NitroUI sample running on the rig.
+- **M3 · iOS:** the Swift helper for simulator frames and HID; xcodebuild archive and .ipa.
+- **M4 · reach:** LAN rigs, several rigs, MCP for agents, USB phones on the rig, WebRTC,
+  a React Native sample.
+
+### M0 acceptance
+
+1. One command on the primary starts a headless Pixel emulator on the rig.
+2. Its screen shows in Chrome and Safari on the primary at 30 fps or more (aim for 60).
+3. A click lands within 2 px of where you pointed.
+4. Glass-to-glass latency is measured and recorded (stopwatch overlay + slow-motion
+   phone video). Target ≤ 50 ms over Thunderbolt.
+5. It keeps running with the rig's lid closed, on power.
+6. An unpaired machine, and a request with a wrong Origin, are both refused (shown by a
+   test). The spike may use a hard-coded pinned key pair, but never plain HTTP.

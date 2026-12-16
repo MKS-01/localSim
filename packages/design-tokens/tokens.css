@@ -1,0 +1,32 @@
+/* localSim tokens: Ghost dark base, "platform pair" accent. Decision: docs/PLAN.md. */
+:root {
+  --bg: #0a0a0a;
+  --panel: #121212;
+  --line: #232323;
+  --text: #f0f0f0;
+  --text-2: #b0b0b0;
+  --dim: #808080;
+
+  /* UI accent (Xcode blue) also marks iOS. */
+  --accent: #4da3ff;
+  --accent-hi: #6cb4ff;
+  --accent-08: rgba(77, 163, 255, 0.08);
+  --accent-50: rgba(77, 163, 255, 0.5);
+  --on-accent: #0a0a0a;
+
+  /* Android green marks Android devices and jobs only, never generic UI. */
+  --android: #3ddc84;
+  --android-50: rgba(61, 220, 132, 0.5);
+  --ios: var(--accent);
+
+  /* Success moved off green so it never reads as "Android"; always paired with a check glyph. */
+  --success: #2fc7c7;
+  --warning: #e6c35a;
+  --danger: #ff5d5d;
+
+  --font-body: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: "Martian Mono", ui-monospace, monospace;
+  --radius: 8px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}

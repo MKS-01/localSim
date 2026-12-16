@@ -1,0 +1,12 @@
+{
+  "name": "@localsim/security",
+  "private": true,
+  "type": "module",
+  "description": "Identity keys, TLS pinning, pairing, scopes, Origin checks",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p ."
+  }
+}

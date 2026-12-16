@@ -1,0 +1,128 @@
+# localSim
+
+Open-source (Apache-2.0) tool that turns a spare Mac (**the rig**) into an emulator,
+simulator and build machine, driven live from a browser on the main Mac
+(**the primary**). Decisions and the roadmap are in `docs/PLAN.md`. The plan
+canvas (brief, architecture, wireframes) is at
+https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa.
+
+Status: **boilerplate in place, M0 next** (stream a headless Android emulator from the rig
+to a browser on the primary). Every workspace exists with an empty `src/index.ts`. The
+approved stack is installed: Zod 4 (protocol), React 19 + Zustand (viewer), Ink (CLI),
+Biome. The full stack table is in `docs/PLAN.md`.
+
+## Machines
+
+| Role    | Machine                   | Runs                                                               |
+| ------- | ------------------------- | ------------------------------------------------------------------ |
+| Primary | M5 Pro, 48 GB             | `lsim` CLI, the browser viewer, the user's dev server (Metro etc.) |
+| Rig     | MacBook Pro M1 Pro, 32 GB | `lsimd`, emulators, simulators, builds                             |
+
+- Link: Thunderbolt Bridge (plain IP). LAN comes later and uses the same code path, so
+  never write code that assumes Thunderbolt; only discovery may differ.
+- This session runs on the primary. Anything for the rig goes there by rsync/ssh (the
+  rig's hostname gets fixed in M0). Never assume a command ran on the rig because it
+  ran here.
+
+## Layout (target)
+
+```
+apps/cli/              lsim: Bun + Ink, compiled to ~/.local/bin/lsim (primary)
+  src/commands/        one file per command: pair, doctor, rig, devices, open, run, build, tunnel, adb, logs
+  src/proxy/           loopback proxy for the viewer: holds the rig keys, Host/Origin checks, session cookie
+apps/daemon/           lsimd: Bun.serve, mTLS-only (rig)
+  src/routes/ src/ws/  REST + WebSocket handlers, scope-checked
+  src/registry/        devices and paired machines
+  src/jobs/            build queue (runs recipes as _lsim)
+  src/audit/           append-only audit log of privileged actions
+apps/viewer/           React 19 on Bun's bundler, served through the proxy; desktop browsers only
+  src/screens/         Pair, Devices, Builds (the canvas prototype)
+  src/stream/          worker + WebCodecs decode, outside React's render path
+packages/protocol/     the wire contract: message schemas, versions, size limits; depends on nothing
+packages/security/     identity keys (Keychain), mTLS pinning, numeric-comparison pairing, scopes, Origin checks
+packages/link/         bridge detection, Bonjour (_lsim._tcp), tunnels, remote adb, all inside the TLS channel
+packages/devices/      DeviceAdapter port; android/ (emulator gRPC + adb), ios/ (M3)
+packages/stream/       encoder bridge, H.264 Annex-B framing
+packages/builds/       lsim.toml parser, rsync sync, recipe runner, artifact store
+packages/provision/    lsim rig setup + doctor checks: idempotent steps (brew, Bun, JDK, Android SDK, _lsim user, pmset)
+packages/design-tokens/  platform pair: UI blue #4da3ff, Android green #3ddc84 (Android only), success teal #2fc7c7
+native/lsim-helper/    Swift package: VideoToolbox encoder; simulator capture + HID (M3). Private Apple APIs live only here
+spikes/m0-stream/      throwaway M0 spike; nothing imports from spikes/
+samples/nitro-sample/  NitroUI sample app + its lsim.toml: the test fixture, not part of the tool
+scripts/               one-off helpers (bridge check, iperf3)
+docs/                  PLAN.md (decision log), PROTOCOL.md (wire contract), ARCHITECTURE.md (once code exists)
+.claude/skills/        project skills (below)
+```
+
+Dependencies point one way: `apps/*` → `packages/*` → `packages/protocol`. Packages never
+import apps; the Swift helper is called as a subprocess, never linked. Tests live next to
+their code (`<package>/tests/`); security refusal tests live in `packages/security/tests/`.
+Open-source files (README, LICENSE, SECURITY.md, CONTRIBUTING.md) are added before the
+first public push.
+
+## Rules
+
+- **Framework-blind.** The rig runs devices and shell recipes from `lsim.toml`. No code
+  path may branch on React Native, NitroUI, Flutter or any other framework. NitroUI is
+  only the sample app.
+- **Ports and adapters.** The device contract lives in `packages/devices`. Private Apple
+  APIs (CoreSimulator, SimulatorKit, IndigoHID) live **only** in `native/lsim-helper`,
+  never in TypeScript.
+- **The wire contract is additive-only** within a protocol version. Every change to
+  `packages/protocol` updates `docs/PROTOCOL.md` in the same commit.
+- **Latency is a feature.** A change to the stream path reports glass-to-glass latency
+  before and after, measured, not estimated. No buffering added "to be safe".
+- **Security is a hard invariant** (model in `docs/PLAN.md` and the canvas's Security
+  board). Recipes are shell commands, so controlling `lsimd` means a shell on the rig.
+  Never weaken any of these, even temporarily or behind a debug flag:
+  - `lsimd` binds to the bridge interface only (LAN only when the user enables it),
+    never `0.0.0.0`.
+  - Every connection is mutual TLS 1.3 with keys pinned at pairing. No unauthenticated
+    endpoint exists, health checks included.
+  - Pairing opens only from the rig, for 2 minutes, by numeric comparison: both Macs show
+    6 digits derived from both public keys and the user confirms the match on the rig. At
+    most 3 tries. No home-made crypto: only primitives from Bun's WebCrypto/`node:crypto`.
+  - The browser never holds rig keys: it talks to the `lsim` proxy on 127.0.0.1, which
+    checks the Host and Origin headers (WebSocket upgrades too) and uses a SameSite=Strict
+    session cookie.
+  - Builds and emulators run as the `_lsim` standard user, never as the owner or root.
+  - adb and tunnels never listen on a network interface; they ride the TLS channel to
+    loopback.
+  - Every message is schema-validated with size limits; unknown types are rejected.
+  - Signing keys live only in `_lsim`'s keychain, are redacted from logs, and are never
+    synced or committed.
+  - Every privileged action (build, install, pair, unpair, secrets) is written to the
+    rig's audit log.
+- Every security control gets a test that proves the refusal (unpaired peer, wrong
+  Origin, oversized frame, out-of-scope action).
+- Sample names use NATO callsigns (`rig-alpha`, `rig-bravo`), never real names.
+- Viewer UI follows Ghost (`/mks:ghost-design`) through `packages/design-tokens` only:
+  no raw hex in components.
+- No git tags, releases or npm publishes until asked.
+
+## Commands
+
+```bash
+make setup    # bun install
+make check    # tsc --noEmit in every workspace, then biome check
+make format   # biome check --write (markdown is excluded: Biome breaks skill frontmatter)
+make test     # bun test
+make helper   # swift build in native/lsim-helper
+```
+
+Bun only (`bun install`, `bun run`, `bun --bun x`), never npm/npx. Add a command here when
+the code it runs lands, and keep every line here runnable.
+
+## Skills (`.claude/skills/`)
+
+- `localsim-verify`: the verify recipe in tiers, including the security refusal tests and the latency handoff
+- `localsim-design-system`: tokens and the platform-pair colour rules
+- `rig-ops`: reaching the rig, automated vs manual setup, deploys, macOS traps (openrsync, `_lsim`)
+
+## Verification
+
+- Anything that touches a device or the link is a **manual handoff**: deploy to the rig,
+  start it, then say exactly what the user should see in the browser and how to measure.
+- The M0 acceptance list is in `docs/PLAN.md`; grade the spike against exactly that.
+- Keep emulator boots and cold Gradle/Xcode builds to the minimum needed. They are slow
+  on the rig too.

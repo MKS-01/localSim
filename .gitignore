@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.build/
+*.log
+.DS_Store
+# Keys, certificates and local rig settings never enter the repo.
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+.env*
+.lsim/
+.idea/
