@@ -1,4 +1,4 @@
-import type { Device, LogLine, Posture } from "@localsim/protocol";
+import type { Device, DeviceMemory, LogLine, Posture } from "@localsim/protocol";
 import type { ActionResult, AppAction } from "./android/adb.ts";
 import type { RawFrame } from "./android/emulator.ts";
 
@@ -31,6 +31,8 @@ export interface DeviceSession {
  */
 export interface DeviceManager {
   list(): Promise<Device[]>;
+  /** Each device's configured RAM, and what its emulator holds now when it runs. */
+  memory?(): Promise<DeviceMemory[]>;
   /** Starts booting and returns at once; list() shows "booting" until it is ready. */
   boot(avd: string): Promise<ActionResult>;
   stop(avd: string): Promise<ActionResult>;

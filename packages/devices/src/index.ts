@@ -8,12 +8,14 @@ export {
 export {
   AVD_NAME,
   type Avd,
+  avdRamBytes,
   type EmulatorPorts,
   emulatorArgs,
   freePorts,
   listAvds,
   looksLikeApk,
   parseAvdConfig,
+  parseRamSize,
 } from "./android/avd.ts";
 export { parseDiscovery, type RunningEmulator, runningEmulators } from "./android/discovery.ts";
 export { type EmulatorGrpc, emulatorFrames, type RawFrame } from "./android/emulator.ts";

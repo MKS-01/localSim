@@ -8,6 +8,8 @@ export interface RunningEmulator {
   grpcToken: string;
   /** Console port (serial emulator-<port>), when the file says. */
   consolePort: number | null;
+  /** The emulator's process, from the discovery file's name. */
+  pid?: number;
 }
 
 /** Parses one pid_<n>.ini discovery file. Returns null if it has no gRPC endpoint. */
@@ -41,8 +43,10 @@ export function runningEmulators(home: string): RunningEmulator[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => /^pid_\d+\.ini$/.test(f) && alive(Number(f.slice(4, -4))))
-    .map((f) => parseDiscovery(readFileSync(join(dir, f), "utf8")))
-    .filter((e) => e !== null);
+    .flatMap((f) => {
+      const e = parseDiscovery(readFileSync(join(dir, f), "utf8"));
+      return e ? [{ ...e, pid: Number(f.slice(4, -4)) }] : [];
+    });
 }
 
 /** A crashed emulator leaves its file behind; only a live process counts as running. */

@@ -16,6 +16,7 @@
     "apps/cli": {
       "name": "@localsim/cli",
       "dependencies": {
+        "@localsim/devices": "workspace:*",
         "@localsim/protocol": "workspace:*",
         "@localsim/provision": "workspace:*",
         "@localsim/security": "workspace:*",

@@ -15,8 +15,9 @@ The contract between the `lsim` proxy (primary) and `lsimd` (rig). Source of tru
   which holds the keys and forwards `/api/<path>` to `lsimd`'s `/v1/<path>` and
   `/ws/stream` to `/v1/stream`. Request bodies are capped at 64 KiB, except a build on
   `/api/devices/:avd/install`, which is streamed through, never buffered. The proxy
-  answers one path itself, `GET /local/link` → `{ "via": "cable" | "Wi-Fi" | "Ethernet" |
-  "network" | null }`, since only the primary knows which link it uses.
+  answers two paths itself, behind the same session: `GET /local/link` → `{ "via":
+  "cable" | "Wi-Fi" | "Ethernet" | "network" | null }`, and `GET /local/host` → `{ cpu,
+  memory: HostMemory | null }` for the primary's own CPU and memory.
 - The rig's certificate names every address it is reached at (`subjectAltName`); `lsim
   pin --lan` re-issues it from the same key to add its network addresses.
 
@@ -80,6 +81,17 @@ The rig's callsign, `version`, key fingerprint (`key`, SHA-256 as colon-separate
 `uptimeS`, `source`, `cpu` (0–1, the 1-minute load average over all cores),
 `memUsedBytes`, `memTotalBytes`, `peers` (`{ name, key }`: callsign and fingerprint
 only), and `activity`: up to 50 audit entries `{ t, action, target, ok }`, newest first.
+
+Added in M0 step 5, both optional (an older lsimd leaves them out):
+
+- `memory`: a `HostMemory`, `{ totalBytes, appBytes, wiredBytes, compressedBytes,
+  cachedBytes, swapUsedBytes, pressure }`, split as Activity Monitor does (app = anonymous
+  − purgeable, cached = file-backed + purgeable; used = app + wired + compressed).
+  `pressure` is `"normal" | "warn" | "critical"`, the kernel's
+  `kern.memorystatus_vm_pressure_level`. When present, `memUsedBytes` is that used total.
+- `emulators`: up to 64 `{ avd, name, running, usedBytes, configuredBytes }`.
+  `usedBytes` is the emulator process's resident memory, null when off;
+  `configuredBytes` is the AVD's `hw.ramSize`, null if unset.
 
 ## WebSocket `/v1/stream`
 

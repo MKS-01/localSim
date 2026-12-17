@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { emulatorArgs, listAvds, parseAvdConfig } from "../src/android/avd.ts";
+import { emulatorArgs, listAvds, parseAvdConfig, parseRamSize } from "../src/android/avd.ts";
 import { touchPoint } from "../src/android/input.ts";
 
 test("reads an AVD's name, API level and ABI", () => {
@@ -16,6 +16,9 @@ test("reads an AVD's name, API level and ABI", () => {
   });
   const fold = "hw.sensor.hinge=yes\nhw.sensor.posture_list=1, 2, 3\n";
   expect(parseAvdConfig("Fold", fold).postures).toEqual(["closed", "half", "open"]);
+  expect(parseRamSize("hw.ramSize=2048\n")).toBe(2 * 1024 ** 3);
+  expect(parseRamSize("hw.ramSize = 4G\n")).toBe(4 * 1024 ** 3);
+  expect(parseRamSize("hw.lcd.width=1080\n")).toBeNull();
 });
 
 test("touches land on the folded screen, and a wide panel is not taken for a turned one", () => {

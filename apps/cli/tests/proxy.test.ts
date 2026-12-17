@@ -118,8 +118,10 @@ describe("session", () => {
     expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 
-  test("refuses the API without a session", async () => {
+  test("refuses the API and this Mac's own answers without a session", async () => {
     expect((await fetch(`${base}/api/hello`)).status).toBe(401);
+    expect((await fetch(`${base}/local/host`)).status).toBe(401);
+    expect((await fetch(`${base}/local/link`)).status).toBe(401);
   });
 
   test("refuses a forged cookie", async () => {

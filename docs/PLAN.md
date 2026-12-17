@@ -3,6 +3,24 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-18 · M0 step 5: memory on the Rigs page
+
+### Decided
+
+- **Memory as Activity Monitor splits it**, for both Macs: App (anonymous − purgeable),
+  Wired, Compressed, Cached (file-backed + purgeable), from `vm_stat`. Used = the first
+  three; cached files are freed on demand. Rejected: total − free, which counted cache as
+  used and showed the rig as nearly full when it wasn't.
+- **Colour follows the kernel's memory pressure** (`kern.memorystatus_vm_pressure_level`),
+  not a percentage threshold of ours: teal normal, yellow high, red critical, always with
+  ✓ / ! / ✕ and a word. The bar's parts are shades of that one tone.
+- **Per emulator: resident memory of its process** (pid from the discovery file) against
+  the AVD's `hw.ramSize`. Rejected for now: `footprint`, slower and needs more parsing for
+  a number within a few percent.
+- **This Mac's numbers come from the proxy** (`/local/host`, same session check), never
+  from the rig. The rig fields are optional, so an older lsimd still shows its single
+  meter.
+
 ## 2026-12-17 · M0 step 4: the rig without the cable (opt-in)
 
 ### Decided

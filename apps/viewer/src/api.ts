@@ -1,4 +1,4 @@
-import { type ActionReply, DeviceList, LIMITS, RigStatus } from "@localsim/protocol";
+import { type ActionReply, DeviceList, HostMemory, LIMITS, RigStatus } from "@localsim/protocol";
 import { useEffect } from "react";
 
 // Everything goes to the lsim proxy on this page's own origin; it holds the rig keys.
@@ -91,6 +91,20 @@ export async function getVia(): Promise<string | null> {
     if (!res.ok) return null;
     const body = (await res.json()) as { via?: unknown };
     return typeof body.via === "string" ? body.via.slice(0, 16) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** This Mac's CPU and memory, from the local proxy; null if it can't say. */
+export async function getHost(): Promise<{ cpu: number; memory: HostMemory | null } | null> {
+  try {
+    const res = await fetch("/local/host");
+    if (!res.ok) return null;
+    const body = (await res.json()) as { cpu?: unknown; memory?: unknown } | null;
+    const memory = HostMemory.safeParse(body?.memory);
+    const cpu = typeof body?.cpu === "number" ? Math.min(1, Math.max(0, body.cpu)) : 0;
+    return { cpu, memory: memory.success ? memory.data : null };
   } catch {
     return null;
   }

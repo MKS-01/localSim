@@ -54,6 +54,20 @@ export function parseAvdConfig(avd: string, text: string): Avd {
   };
 }
 
+/** hw.ramSize from an AVD's config.ini ("2048", "2048M" or "2G"), in bytes. */
+export function parseRamSize(text: string): number | null {
+  const m = /^hw\.ramSize\s*=\s*(\d+)\s*([MG]?)B?\s*$/im.exec(text);
+  if (!m) return null;
+  return Number(m[1]) * 1024 ** (m[2]?.toUpperCase() === "G" ? 3 : 2);
+}
+
+/** The RAM an AVD was configured with, or null if its config doesn't say. */
+export function avdRamBytes(home: string, avd: string): number | null {
+  if (!AVD_NAME.test(avd)) return null;
+  const config = join(home, ".android/avd", `${avd}.avd`, "config.ini");
+  return existsSync(config) ? parseRamSize(readFileSync(config, "utf8")) : null;
+}
+
 /** The AVDs in <home>/.android/avd, by folder: <name>.avd/config.ini. */
 export function listAvds(home: string): Avd[] {
   const dir = join(home, ".android/avd");

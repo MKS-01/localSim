@@ -10,10 +10,11 @@
     "check": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@localsim/viewer": "workspace:*",
+    "@localsim/devices": "workspace:*",
     "@localsim/protocol": "workspace:*",
-    "@localsim/security": "workspace:*",
     "@localsim/provision": "workspace:*",
+    "@localsim/security": "workspace:*",
+    "@localsim/viewer": "workspace:*",
     "ink": "^8.0.0",
     "react": "^19.3.1"
   },

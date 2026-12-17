@@ -11,6 +11,7 @@ import {
 } from "node:os";
 import { join } from "node:path";
 import { type DeviceManager, looksLikeApk, type RawFrame } from "@localsim/devices";
+import { readHostMemory } from "@localsim/devices/host";
 import {
   type ActionReply,
   type AuditRecord,
@@ -18,6 +19,7 @@ import {
   type DeviceList,
   encodeVideoFrame,
   type Hello,
+  type HostMemory,
   LIMITS,
   type LogLine,
   PROTOCOL_VERSION,
@@ -58,6 +60,8 @@ export interface DaemonOptions {
    * The rig's devices. With it, nothing is shown until a viewer selects a running device;
    * without it, video/input/actions above are the one fixed source.
    */
+  /** Reads this Mac's memory; tests pass a fake. */
+  hostMemory?: () => Promise<HostMemory | null>;
   devices?: {
     manager: DeviceManager;
     /** Turns a device's raw pictures into the stream's H.264. */
@@ -326,6 +330,10 @@ export function createDaemon(opts: DaemonOptions) {
       })),
     );
     const total = totalmem();
+    const [memory, emulators] = await Promise.all([
+      (opts.hostMemory ?? readHostMemory)(),
+      opts.devices?.manager.memory?.().catch(() => undefined),
+    ]);
     return {
       rig: opts.rig,
       version: opts.version,
@@ -333,8 +341,12 @@ export function createDaemon(opts: DaemonOptions) {
       uptimeS: Math.floor((Date.now() - started) / 1000),
       source: (opts.source ?? "none").slice(0, 32),
       cpu: Math.min(1, Math.max(0, (loadavg()[0] ?? 0) / Math.max(1, cpus().length))),
-      memUsedBytes: total - freemem(),
+      memUsedBytes: memory
+        ? memory.appBytes + memory.wiredBytes + memory.compressedBytes
+        : total - freemem(),
       memTotalBytes: total,
+      ...(memory ? { memory } : {}),
+      ...(emulators ? { emulators: emulators.slice(0, 64) } : {}),
       peers: peers.slice(0, 32),
       activity: (opts.recentAudit?.(20) ?? []).slice(0, 50),
     };

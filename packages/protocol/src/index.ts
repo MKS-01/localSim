@@ -78,6 +78,34 @@ export const AuditRecord = z.strictObject({
 });
 export type AuditRecord = z.infer<typeof AuditRecord>;
 
+const Bytes = z.number().int().nonnegative();
+
+/**
+ * A Mac's memory as Activity Monitor splits it. Used = app + wired + compressed; cached
+ * files are freed on demand. Pressure is the kernel's own level, not a threshold of ours.
+ */
+export const HostMemory = z.strictObject({
+  totalBytes: Bytes,
+  appBytes: Bytes,
+  wiredBytes: Bytes,
+  compressedBytes: Bytes,
+  cachedBytes: Bytes,
+  swapUsedBytes: Bytes,
+  pressure: z.enum(["normal", "warn", "critical"]),
+});
+export type HostMemory = z.infer<typeof HostMemory>;
+export type MemoryPressure = HostMemory["pressure"];
+
+/** One AVD's memory: what it was given, and what its emulator holds now (null when off). */
+export const DeviceMemory = z.strictObject({
+  avd: z.string().max(64),
+  name: z.string().max(64),
+  running: z.boolean(),
+  usedBytes: Bytes.nullable(),
+  configuredBytes: Bytes.nullable(),
+});
+export type DeviceMemory = z.infer<typeof DeviceMemory>;
+
 /** GET /v1/rig: the rig's identity, health and recent activity. */
 export const RigStatus = z.strictObject({
   rig: Callsign,
@@ -89,6 +117,9 @@ export const RigStatus = z.strictObject({
   cpu: z.number().min(0).max(1),
   memUsedBytes: z.number().int().nonnegative(),
   memTotalBytes: z.number().int().nonnegative(),
+  /** Added in M0 step 5; absent from an older lsimd. */
+  memory: HostMemory.optional(),
+  emulators: z.array(DeviceMemory).max(64).optional(),
   peers: z.array(z.strictObject({ name: Callsign, key: Fingerprint })).max(32),
   /** Newest first. */
   activity: z.array(AuditRecord).max(50),

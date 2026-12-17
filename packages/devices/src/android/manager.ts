@@ -1,8 +1,9 @@
 import { join } from "node:path";
-import type { Device } from "@localsim/protocol";
+import type { Device, DeviceMemory } from "@localsim/protocol";
+import { residentBytes } from "../host.ts";
 import type { DeviceManager, DeviceSession } from "../port.ts";
 import { type ActionResult, adbRun, appArgs, openUrlArgs } from "./adb.ts";
-import { AVD_NAME, emulatorArgs, freePorts, listAvds } from "./avd.ts";
+import { AVD_NAME, avdRamBytes, emulatorArgs, freePorts, listAvds } from "./avd.ts";
 import { type RunningEmulator, runningEmulators } from "./discovery.ts";
 import { emulatorFrames } from "./emulator.ts";
 import { emulatorInput } from "./input.ts";
@@ -57,6 +58,21 @@ export function androidDevices(o: AndroidOptions): DeviceManager {
         platform: "android" as const,
         state: transient.get(a.avd) ?? (live.has(a.avd) ? "running" : "off"),
       }));
+    },
+
+    async memory(): Promise<DeviceMemory[]> {
+      const live = runningEmulators(o.home);
+      const rss = await residentBytes(live.flatMap((e) => (e.pid ? [e.pid] : [])));
+      return listAvds(o.home).map((a) => {
+        const e = live.find((x) => x.avd === a.avd);
+        return {
+          avd: a.avd,
+          name: a.name,
+          running: !!e,
+          usedBytes: e?.pid ? (rss.get(e.pid) ?? null) : null,
+          configuredBytes: avdRamBytes(o.home, a.avd),
+        };
+      });
     },
 
     async boot(avd) {

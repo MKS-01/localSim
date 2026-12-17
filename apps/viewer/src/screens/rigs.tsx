@@ -1,7 +1,9 @@
-import type { RigStatus } from "@localsim/protocol";
+import type { HostMemory, RigStatus } from "@localsim/protocol";
 import { useCallback, useState } from "react";
-import { getRig, usePoll } from "../api.ts";
+import { getHost, getRig, usePoll } from "../api.ts";
 import { useViewer } from "../store.ts";
+import m from "./memory.module.css";
+import { EmulatorMemory, MemoryCard } from "./memory.tsx";
 import { RigOffline } from "./offline.tsx";
 import s from "./screens.module.css";
 import { SetupGuide } from "./setup.tsx";
@@ -34,6 +36,13 @@ function Meter({ label, value, fraction }: { label: string; value: string; fract
   );
 }
 
+function emulatorNote(rig: RigStatus): string | undefined {
+  const running = (rig.emulators ?? []).filter((e) => e.running);
+  if (running.length === 0) return "no emulators running";
+  const bytes = running.reduce((n, e) => n + (e.usedBytes ?? 0), 0);
+  return `emulators ${gb(bytes)} GB of it`;
+}
+
 export function RigsScreen({ visible }: { visible: boolean }) {
   const [rig, setRig] = useState<RigStatus | null>(null);
   const [failed, setFailed] = useState(false);
@@ -53,6 +62,9 @@ export function RigsScreen({ visible }: { visible: boolean }) {
     [],
   );
   usePoll(poll, 5000, visible);
+  const [host, setHost] = useState<{ cpu: number; memory: HostMemory | null } | null>(null);
+  const pollHost = useCallback(() => getHost().then(setHost), []);
+  usePoll(pollHost, 5000, visible);
 
   if (failed) {
     return (
@@ -102,15 +114,50 @@ export function RigsScreen({ visible }: { visible: boolean }) {
             <dd>{rig.source}</dd>
           </div>
         </dl>
-        <div className={s.facts}>
-          <Meter label="CPU" value={`${Math.round(rig.cpu * 100)}%`} fraction={rig.cpu} />
-          <Meter
-            label="Memory"
-            value={`${gb(rig.memUsedBytes)} / ${gb(rig.memTotalBytes)} GB`}
-            fraction={rig.memTotalBytes ? rig.memUsedBytes / rig.memTotalBytes : 0}
-          />
-        </div>
+        {!rig.memory && (
+          // An lsimd from before the memory breakdown: show what it reports.
+          <div className={s.facts}>
+            <Meter label="CPU" value={`${Math.round(rig.cpu * 100)}%`} fraction={rig.cpu} />
+            <Meter
+              label="Memory"
+              value={`${gb(rig.memUsedBytes)} / ${gb(rig.memTotalBytes)} GB`}
+              fraction={rig.memTotalBytes ? rig.memUsedBytes / rig.memTotalBytes : 0}
+            />
+          </div>
+        )}
       </section>
+
+      {rig.memory && (
+        <section className={s.section} aria-labelledby="mem-h">
+          <h2 id="mem-h" className={s.label}>
+            MEMORY · THIS MAC AND THE RIG
+          </h2>
+          <div className={m.row}>
+            <MemoryCard
+              title="This Mac"
+              subtitle="primary · runs lsim and this page"
+              memory={host?.memory ?? null}
+              cpu={host?.cpu ?? null}
+            />
+            <MemoryCard
+              title={rig.rig}
+              subtitle={`rig · up ${uptime(rig.uptimeS)}`}
+              memory={rig.memory}
+              cpu={rig.cpu}
+              footnote={emulatorNote(rig)}
+            />
+          </div>
+          <p className={s.dim}>
+            Used = App + Wired + Compressed, as Activity Monitor counts it. Cached files are freed
+            on demand. The colour follows macOS memory pressure: teal normal, yellow high, red
+            critical. Read every 5 s.
+          </p>
+        </section>
+      )}
+
+      {rig.emulators && (
+        <EmulatorMemory rig={rig.rig} emulators={rig.emulators} memory={rig.memory ?? null} />
+      )}
 
       <section className={s.section} aria-labelledby="peers-h">
         <h2 id="peers-h" className={s.label}>

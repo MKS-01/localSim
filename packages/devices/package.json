@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Device adapter port and platform adapters",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p ."

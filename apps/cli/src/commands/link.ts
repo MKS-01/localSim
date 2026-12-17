@@ -1,8 +1,9 @@
 import { lookup } from "node:dns/promises";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
-import { homedir } from "node:os";
+import { cpus, homedir, loadavg } from "node:os";
 import { join } from "node:path";
+import { readHostMemory } from "@localsim/devices/host";
 import { DeviceList, Hello } from "@localsim/protocol";
 import { sshShell } from "@localsim/provision";
 import { fingerprint, identityScript, mtlsClientOptions } from "@localsim/security";
@@ -247,6 +248,7 @@ export async function openCommand(rig: string, port: number): Promise<number> {
     rig: { url: rigUrl, tls },
     assets: await buildViewer(),
     via,
+    host: localHost,
   });
   const viewerUrl = `http://127.0.0.1:${proxy.server.port}`;
   const openBrowser = () => {
@@ -321,6 +323,15 @@ async function certCoversAddress(
     }
     // Any other failure (rig asleep, lsimd stopped) is shown live once the viewer is up.
   }
+}
+
+/** This Mac's half of the Rigs page: CPU from the load average, memory as Activity Monitor splits it. */
+async function localHost() {
+  const cores = Math.max(1, cpus().length);
+  return {
+    cpu: Math.min(1, (loadavg()[0] ?? 0) / cores),
+    memory: await readHostMemory(),
+  };
 }
 
 export const isPinned = (rig: string) => existsSync(join(LOCAL_HOME, "rigs", `${rig}.crt`));
