@@ -55,4 +55,6 @@ export interface StatsMessage {
   codec: string | null;
   dropped: number;
   error: string | null;
+  /** Why the last connection closed, when the rig is not linked. */
+  reason: string | null;
 }

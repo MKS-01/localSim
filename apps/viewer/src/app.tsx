@@ -124,6 +124,7 @@ function Screen() {
   return (
     <div className={styles.fit}>
       <div className={styles.frame}>
+        <ScreenEmpty />
         <canvas
           ref={ref}
           className={styles.screen}
@@ -186,6 +187,75 @@ function Tool({
       {icon}
       <span className={styles.toolLabel}>{label}</span>
     </button>
+  );
+}
+
+/** What to show in the bezel while there is no picture: why, and what to do about it. */
+function ScreenEmpty() {
+  const status = useViewer((s) => s.stats?.status ?? "connecting");
+  const reason = useViewer((s) => s.stats?.reason ?? null);
+  const error = useViewer((s) => s.stats?.error ?? null);
+  const rig = useViewer((s) => s.rig) ?? "the rig";
+  if (status === "streaming") return null;
+
+  let body: React.ReactNode;
+  if (status === "connecting") {
+    body = (
+      <p className={styles.dim}>
+        <span aria-hidden="true">…</span> Reaching {rig}
+      </p>
+    );
+  } else if (status === "lost") {
+    body = (
+      <>
+        <b className={styles.bad}>
+          <span aria-hidden="true">✕</span> Rig not linked
+        </b>
+        <p>
+          This Mac can't reach lsimd on {rig}
+          {reason ? ` (${reason})` : ""}. Retrying every second.
+        </p>
+        <ol className={styles.steps}>
+          <li>Check the Thunderbolt cable between the two Macs.</li>
+          <li>
+            Check the rig: <code>lsim doctor</code>
+          </li>
+          <li>
+            Restart lsimd: <code>lsim rig deploy --source emulator</code>
+          </li>
+        </ol>
+      </>
+    );
+  } else if (status === "waiting") {
+    body = (
+      <>
+        <b>No device running</b>
+        <p>
+          {rig} is linked, but no emulator is streaming. Start the Android emulator on the rig; the
+          screen appears here by itself.
+        </p>
+        <ol className={styles.steps}>
+          <li>Start the emulator on the rig as _lsim (by hand until M1).</li>
+          <li>
+            Make sure lsimd streams it: <code>lsim rig deploy --source emulator</code>
+          </li>
+        </ol>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <b className={styles.bad}>
+          <span aria-hidden="true">✕</span> This browser can't show the stream
+        </b>
+        <p>{error ?? "It has no WebCodecs H.264 decoder."} Use a desktop Chrome.</p>
+      </>
+    );
+  }
+  return (
+    <div className={styles.screenEmpty} role="status">
+      <div className={styles.screenEmptyBody}>{body}</div>
+    </div>
   );
 }
 
@@ -317,9 +387,15 @@ function DeviceStage() {
   return (
     <main className={styles.stage}>
       <div className={styles.deviceTitle}>
-        <b>Pixel 8</b>
-        <span className={styles.tagAndroid}>ANDROID</span>
-        <span>API 36 · arm64</span>
+        {live ? (
+          <>
+            <b>Pixel 8</b>
+            <span className={styles.tagAndroid}>ANDROID</span>
+            <span>API 36 · arm64</span>
+          </>
+        ) : (
+          <b>No device</b>
+        )}
         <span className={s.tone}>
           <span aria-hidden="true">{s.glyph}</span> {s.label}
         </span>
@@ -328,17 +404,17 @@ function DeviceStage() {
         <Tool
           icon={<BackIcon />}
           label="Back"
-          onClick={() => send({ type: "key", key: "GoBack" })}
+          onClick={live ? () => send({ type: "key", key: "GoBack" }) : undefined}
         />
         <Tool
           icon={<HomeIcon />}
           label="Home"
-          onClick={() => send({ type: "key", key: "GoHome" })}
+          onClick={live ? () => send({ type: "key", key: "GoHome" }) : undefined}
         />
         <Tool
           icon={<RecentsIcon />}
           label="Recents"
-          onClick={() => send({ type: "key", key: "AppSwitch" })}
+          onClick={live ? () => send({ type: "key", key: "AppSwitch" }) : undefined}
         />
         <Tool
           icon={<RotateIcon />}
@@ -372,21 +448,44 @@ function DeviceStage() {
 }
 
 function Sidebar() {
+  const status = useViewer((s) => s.stats?.status ?? "connecting");
   return (
     <aside className={styles.sidebar} aria-label="Devices and tunnels">
       <section className={styles.group}>
         <h2 className={styles.label}>DEVICES</h2>
-        <button type="button" className={`${styles.device} ${styles.deviceOn}`} aria-pressed="true">
-          <span className={styles.deviceRow}>
-            <b>Pixel 8</b>
-            <span className={styles.ok}>
-              <span aria-hidden="true">✓</span> running
+        {status === "streaming" ? (
+          <button
+            type="button"
+            className={`${styles.device} ${styles.deviceOn}`}
+            aria-pressed="true"
+          >
+            <span className={styles.deviceRow}>
+              <b>Pixel 8</b>
+              <span className={styles.ok}>
+                <span aria-hidden="true">✓</span> running
+              </span>
             </span>
-          </span>
-          <span className={styles.deviceSub}>
-            <span className={styles.tagAndroid}>ANDROID</span>API 36 · arm64
-          </span>
-        </button>
+            <span className={styles.deviceSub}>
+              <span className={styles.tagAndroid}>ANDROID</span>API 36 · arm64
+            </span>
+          </button>
+        ) : (
+          <div className={styles.deviceEmpty}>
+            {status === "waiting" ? (
+              <>
+                <b>No devices running</b>
+                <span>Start the emulator on the rig.</span>
+              </>
+            ) : status === "unsupported" ? (
+              <b>Devices need a desktop Chrome</b>
+            ) : (
+              <>
+                <b>Rig not linked</b>
+                <span>Devices appear once the rig answers.</span>
+              </>
+            )}
+          </div>
+        )}
         <button type="button" className={`${styles.device} ${styles.deviceFuture}`} disabled>
           <b>iPhone simulator</b>
           <span className={styles.deviceSub}>

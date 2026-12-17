@@ -25,6 +25,8 @@ let codec: string | null = null;
 let needKey = true;
 let status: StreamStatus = "connecting";
 let error: string | null = null;
+/** Why the last connection closed, e.g. "rig unreachable"; cleared once the rig answers. */
+let reason: string | null = null;
 let drawn = 0;
 let dropped = 0;
 let decodeTotal = 0;
@@ -105,23 +107,30 @@ async function onFrame(buf: ArrayBuffer): Promise<void> {
 let socket: WebSocket | null = null;
 
 function connect(url: string): void {
-  status = "connecting";
+  // Status stays "lost" across retries, so the empty state does not flicker every second.
   const ws = new WebSocket(url);
   socket = ws;
   ws.binaryType = "arraybuffer";
   let pingTimer: ReturnType<typeof setInterval> | undefined;
   let nextPing = 0;
 
+  // The proxy accepts the socket before it reaches the rig, so "linked" waits for the
+  // rig's first answer; the first ping goes at once to get one quickly.
+  const ping = () => {
+    const id = nextPing++;
+    pings.set(id, performance.now());
+    ws.send(JSON.stringify({ type: "ping", id }));
+  };
   ws.onopen = () => {
-    status = "waiting";
     needKey = true;
-    pingTimer = setInterval(() => {
-      const id = nextPing++;
-      pings.set(id, performance.now());
-      ws.send(JSON.stringify({ type: "ping", id }));
-    }, 1000);
+    ping();
+    pingTimer = setInterval(ping, 1000);
   };
   ws.onmessage = (e) => {
+    if (status === "connecting" || status === "lost") {
+      status = "waiting";
+      reason = null;
+    }
     if (typeof e.data === "string") {
       // The proxy already schema-checked this; parse again rather than trust a cast.
       const m = parseControl(e.data);
@@ -141,9 +150,10 @@ function connect(url: string): void {
     }
     void onFrame(e.data as ArrayBuffer);
   };
-  ws.onclose = () => {
+  ws.onclose = (e) => {
     clearInterval(pingTimer);
     if (status !== "unsupported") status = "lost";
+    reason = e.reason || null;
     setTimeout(() => connect(url), 1000);
   };
 }
@@ -162,6 +172,7 @@ setInterval(() => {
     codec,
     dropped,
     error,
+    reason,
   });
   drawn = 0;
   decodeTotal = 0;
