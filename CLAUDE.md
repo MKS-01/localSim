@@ -17,8 +17,9 @@ today"), which is that list's one home. The full stack table is in `docs/PLAN.md
 | Primary | M5 Pro, 48 GB             | `lsim` CLI, the browser viewer, the user's dev server (Metro etc.) |
 | Rig     | MacBook Pro M1 Pro, 32 GB | `lsimd`, emulators, simulators, builds                             |
 
-- Link: Thunderbolt Bridge (plain IP). LAN comes later and uses the same code path, so
-  never write code that assumes Thunderbolt; only discovery may differ.
+- Link: Thunderbolt Bridge (plain IP) by default; the local network (Wi-Fi, Ethernet) is
+  an opt-in (`--lan` on `lsim pin` and `lsim rig deploy`) on the same code path, so never
+  write code that assumes Thunderbolt. `HostName` in `~/.ssh/config` picks the address.
 - This session runs on the primary. Anything for the rig goes there by rsync/ssh (the
   rig's hostname gets fixed in M0). Never assume a command ran on the rig because it
   ran here.

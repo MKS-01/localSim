@@ -19,6 +19,8 @@ import { createDaemon } from "./server.ts";
 const { values } = parseArgs({
   options: {
     bind: { type: "string" },
+    // Opt-in: listen on a local-network address (Wi-Fi, Ethernet), not only the cable.
+    lan: { type: "boolean", default: false },
     port: { type: "string", default: "7412" },
     home: { type: "string", default: join(homedir(), ".lsim") },
     rig: { type: "string", default: "rig-alpha" },
@@ -60,6 +62,7 @@ const devices =
 const auditPath = join(values.home, "audit.log");
 const server = createDaemon({
   bind: values.bind,
+  lan: values.lan,
   port: Number(values.port),
   identity: {
     key: readFileSync(join(values.home, "identity.key"), "utf8"),
@@ -80,5 +83,5 @@ const server = createDaemon({
 
 // Callsign and counts only: no usernames, hostnames or paths in logs.
 console.log(
-  `lsimd ${values.rig}: listening on ${values.bind}:${server.port}, ${pinnedPeers.length} pinned peer(s), source ${values.source}`,
+  `lsimd ${values.rig}: listening on ${values.lan ? "the local network" : values.bind}:${server.port}, ${pinnedPeers.length} pinned peer(s), source ${values.source}`,
 );

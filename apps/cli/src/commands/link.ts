@@ -1,3 +1,4 @@
+import { lookup } from "node:dns/promises";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { homedir } from "node:os";
@@ -21,17 +22,52 @@ const REPO = join(import.meta.dir, "../../../..");
 const PORT = 7412;
 const AS_LSIM = "sudo -n -u _lsim";
 
-/** The rig's bridge IP, from the user's ssh config, so nothing here hardcodes it. */
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/**
+ * The rig's IPv4 address, from HostName in the user's ssh config, so nothing here
+ * hardcodes it. A name (rig.local) is resolved, so a network address can change.
+ */
 async function rigAddress(rig: string): Promise<string> {
   const out = await new Response(
     Bun.spawn(["ssh", "-G", "-o", "RequestTTY=no", rig], { stdout: "pipe", stderr: "ignore" })
       .stdout,
   ).text();
-  const ip = /^hostname (\S+)$/m.exec(out)?.[1];
-  if (!ip || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
-    throw new Error(`${rig}: HostName in ~/.ssh/config must be the rig's bridge IP`);
+  const host = /^hostname (\S+)$/m.exec(out)?.[1];
+  if (!host) throw new Error(`${rig}: no HostName for it in ~/.ssh/config`);
+  if (IPV4.test(host)) return host;
+  try {
+    return (await lookup(host, { family: 4 })).address;
+  } catch {
+    throw new Error(`${rig}: its HostName in ~/.ssh/config does not resolve; is the rig awake?`);
   }
-  return ip;
+}
+
+/** How this Mac reaches an address: the cable (Thunderbolt Bridge) or the local network. */
+export type Via = "cable" | "Wi-Fi" | "Ethernet" | "network";
+
+export function linkVia(ip: string): Via {
+  const route = Bun.spawnSync(["route", "-n", "get", ip]).stdout.toString();
+  const iface = /interface: (\S+)/.exec(route)?.[1] ?? "";
+  if (iface.startsWith("bridge")) return "cable";
+  // networksetup names the hardware behind each device: "Hardware Port: Wi-Fi / Device: en0".
+  const ports = Bun.spawnSync(["networksetup", "-listallhardwareports"]).stdout.toString();
+  const port = new RegExp(`Hardware Port: ([^\\n]+)\\nDevice: ${iface}\\n`).exec(ports)?.[1] ?? "";
+  if (/wi-?fi|airport/i.test(port)) return "Wi-Fi";
+  if (/ethernet|lan|thunderbolt/i.test(port)) return "Ethernet";
+  return "network";
+}
+
+/** The rig's own cable and network addresses, read on the rig, for its certificate. */
+async function rigAddresses(rig: string): Promise<string[]> {
+  const out = await must(
+    rig,
+    `for i in $(ifconfig -l); do case $i in bridge*|en*) ipconfig getifaddr $i || true;; esac; done`,
+  );
+  return out
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((ip) => IPV4.test(ip) && !ip.startsWith("169.254."));
 }
 
 async function must(rig: string, command: string): Promise<string> {
@@ -45,16 +81,22 @@ async function must(rig: string, command: string): Promise<string> {
  * only certificates cross, over the SSH session the user already trusts. Real
  * numeric-comparison pairing replaces this in M1.
  */
-export async function pinCommand(rig: string): Promise<number> {
+export async function pinCommand(rig: string, lan = false): Promise<number> {
   let ip = "";
+  let ips: string[] = [];
   let primaryCert = "";
   let rigCert = "";
   return runTasks(
     { command: "pin", right: `${rig} · M0 pairing stand-in` },
     [
       {
-        title: "Find the rig's bridge address",
-        run: async () => (ip = await rigAddress(rig)),
+        title: lan ? "Find the rig's cable and network addresses" : "Find the rig's address",
+        run: async () => {
+          ip = await rigAddress(rig);
+          // The cert must name every address the primary may dial: with --lan, all of them.
+          ips = lan ? [...new Set([ip, ...(await rigAddresses(rig))])] : [ip];
+          return lan ? `${ips.length} addresses, via ${linkVia(ip)}` : `via ${linkVia(ip)}`;
+        },
       },
       {
         title: "This Mac's identity",
@@ -68,7 +110,7 @@ export async function pinCommand(rig: string): Promise<number> {
       {
         title: "The rig's identity, as _lsim",
         run: async () => {
-          await must(rig, `${AS_LSIM} sh -c ${shellQuote(identityScript(RIG_HOME, rig, ip))}`);
+          await must(rig, `${AS_LSIM} sh -c ${shellQuote(identityScript(RIG_HOME, rig, ips))}`);
           rigCert = await must(rig, `${AS_LSIM} cat ${RIG_HOME}/identity.crt`);
           return "key in _lsim's home";
         },
@@ -100,14 +142,24 @@ export async function pinCommand(rig: string): Promise<number> {
 }
 
 /** lsim rig deploy: copy the tracked source to the rig and (re)start lsimd as _lsim. */
-export async function deployCommand(rig: string, source: string): Promise<number> {
+export async function deployCommand(rig: string, source: string, lan = false): Promise<number> {
   let ip = "";
+  let via: Via = "cable";
   return runTasks(
     { command: "rig deploy", right: `${rig} · source ${source}` },
     [
       {
-        title: "Find the rig's bridge address",
-        run: async () => (ip = await rigAddress(rig)),
+        title: "Find the rig's address",
+        run: async () => {
+          ip = await rigAddress(rig);
+          via = linkVia(ip);
+          if (via !== "cable" && !lan) {
+            throw new Error(
+              `This Mac reaches ${rig} over ${via}, not the cable. lsimd listens on the cable only unless you opt in: lsim rig deploy --lan`,
+            );
+          }
+          return `via ${via}`;
+        },
       },
       {
         title: "Copy the source to the rig",
@@ -156,17 +208,19 @@ export async function deployCommand(rig: string, source: string): Promise<number
         },
       },
       {
-        title: "Start lsimd as _lsim, on the bridge only",
+        title: lan
+          ? "Start lsimd as _lsim, on the local network (--lan)"
+          : "Start lsimd as _lsim, on the cable only",
         run: async () => {
           const start =
             // The whole subshell is redirected: any fd left on the SSH channel keeps ssh waiting.
             `cd /tmp && ${AS_LSIM} /bin/sh -c "(cd ${RIG_CODE} && trap '' HUP && ` +
             `HOME=/var/lsim PATH=/opt/homebrew/bin:/usr/bin:/bin exec /opt/homebrew/bin/bun apps/daemon/src/index.ts ` +
-            `--bind ${ip} --port ${PORT} --home ${RIG_HOME} --rig ${rig} --source ${source}) ` +
+            `--bind ${ip}${lan ? " --lan" : ""} --port ${PORT} --home ${RIG_HOME} --rig ${rig} --source ${source}) ` +
             `</dev/null >/var/lsim/lsimd.log 2>&1 &"`;
           await must(rig, start);
           await Bun.sleep(1500);
-          return `${ip}:${PORT}`;
+          return via === "cable" ? `${ip}:${PORT}` : `${via}, port ${PORT}`;
         },
       },
     ],
@@ -180,13 +234,20 @@ export async function deployCommand(rig: string, source: string): Promise<number
 
 /** lsim open: the loopback proxy to the rig, with the viewer. Prints a single-use URL. */
 export async function openCommand(rig: string, port: number): Promise<number> {
-  const { rigUrl, tls } = await pinnedLink(rig);
+  const { ip, rigUrl, tls } = await pinnedLink(rig);
+  const via = linkVia(ip);
+  await certCoversAddress(rig, rigUrl, tls, via);
   if (!(await portFree(port))) {
     throw new Error(
       `Port ${port} is busy: lsim open is probably already running. Stop it, or use --port.`,
     );
   }
-  const proxy = createProxy({ port, rig: { url: rigUrl, tls }, assets: await buildViewer() });
+  const proxy = createProxy({
+    port,
+    rig: { url: rigUrl, tls },
+    assets: await buildViewer(),
+    via,
+  });
   const viewerUrl = `http://127.0.0.1:${proxy.server.port}`;
   const openBrowser = () => {
     const url = proxy.launchUrl();
@@ -199,6 +260,7 @@ export async function openCommand(rig: string, port: number): Promise<number> {
     openBrowser();
     await showOpen({
       rig,
+      via,
       url: viewerUrl,
       probe: () => probeRig(rigUrl, tls),
       // Each open WebSocket is one viewer tab streaming through the proxy.
@@ -236,6 +298,29 @@ async function pinnedLink(rig: string) {
     rigUrl: `https://${ip}:${PORT}`,
     tls: mtlsClientOptions(self, readFileSync(rigCertPath, "utf8")),
   };
+}
+
+/**
+ * The rig's cert names the addresses it was pinned on. Reached at another one (its network
+ * address before pin --lan, or after the router gave it a new one), TLS fails on the name:
+ * say what to run instead of leaving the page unlinked.
+ */
+async function certCoversAddress(
+  rig: string,
+  rigUrl: string,
+  tls: ReturnType<typeof mtlsClientOptions>,
+  via: Via,
+): Promise<void> {
+  try {
+    await fetch(`${rigUrl}/v1/hello`, { tls, signal: AbortSignal.timeout(3000) });
+  } catch (e) {
+    if (/ALTNAME|altname|Hostname\/IP does not match/i.test((e as Error).message)) {
+      throw new Error(
+        `${rig}'s certificate doesn't name the address you reach it at over ${via}. Run lsim pin --lan, then lsim rig deploy --lan.`,
+      );
+    }
+    // Any other failure (rig asleep, lsimd stopped) is shown live once the viewer is up.
+  }
 }
 
 export const isPinned = (rig: string) => existsSync(join(LOCAL_HOME, "rigs", `${rig}.crt`));

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mtlsClientOptions } from "@localsim/security";
 import { testIdentities } from "@localsim/security/testing";
-import { assertSingleInterface, createDaemon } from "../src/server.ts";
+import { assertLinkAllowed, assertSingleInterface, createDaemon } from "../src/server.ts";
 
 const ids = testIdentities();
 const rig = ids.make("rig-alpha");
@@ -43,6 +43,15 @@ describe("bind", () => {
 
   test("accepts one concrete address", () => {
     expect(() => assertSingleInterface("10.0.0.1")).not.toThrow();
+  });
+
+  test("listens on the local network only with --lan", () => {
+    const at = (address: string) => [{ address }] as never;
+    const ifs = { lo0: at("127.0.0.1"), bridge0: at("10.0.0.1"), en0: at("192.168.1.20") };
+    expect(() => assertLinkAllowed("10.0.0.1", false, ifs)).not.toThrow();
+    expect(() => assertLinkAllowed("192.168.1.20", false, ifs)).toThrow(/--lan/);
+    expect(() => assertLinkAllowed("192.168.1.20", true, ifs)).not.toThrow();
+    expect(() => assertLinkAllowed("192.168.9.9", true, ifs)).toThrow(/not an address/);
   });
 });
 

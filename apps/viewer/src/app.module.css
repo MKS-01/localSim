@@ -854,3 +854,8 @@
   color: var(--accent);
   background: var(--bg);
 }
+
+.pillDetail {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}

@@ -16,6 +16,11 @@ This session runs on the **primary**. A command run here did not run on the rig.
 - If `10.0.0.1` stops answering, check the rig's bridge address first
   (`ifconfig bridge0`): macOS can drop back to a `169.254.x.x` link-local address,
   and the two subnets then can't reach each other.
+- Without the cable (opt-in): the rig's network address in `HostName`, `lsim pin --lan`
+  (cert names it), `lsim rig deploy --lan`. Prefer a DHCP reservation. Wi-Fi delay
+  spikes (60–300 ms every other packet, measured) come from AWDL (AirDrop, Sidecar)
+  hopping the radio; Ethernet avoids it. lsimd refuses a non-bridge address without
+  `--lan`, and logs no network IPs.
 - SSH is for provisioning and deploys only. Runtime traffic goes through `lsimd`'s
   mutual TLS, never over SSH tunnels.
 

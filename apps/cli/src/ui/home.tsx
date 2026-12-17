@@ -8,10 +8,14 @@ export const COMMANDS = [
   { name: "open", args: "[--port 7410]", desc: "start the viewer and stream the rig" },
   { name: "doctor", args: "[--rig <ssh-alias>]", desc: "check the rig, change nothing" },
   { name: "rig setup", args: "[--rig <ssh-alias>]", desc: "install what can be automated" },
-  { name: "pin", args: "[--rig <ssh-alias>]", desc: "pin this Mac and the rig to each other" },
+  {
+    name: "pin",
+    args: "[--rig <ssh-alias>] [--lan]",
+    desc: "pin this Mac and the rig to each other (--lan: name its network addresses too)",
+  },
   {
     name: "rig deploy",
-    args: "[--source test-pattern|emulator]",
+    args: "[--source test-pattern|emulator] [--lan]",
     desc: "copy lsimd to the rig and start it",
   },
 ] as const;

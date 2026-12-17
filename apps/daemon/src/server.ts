@@ -1,7 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { isIP } from "node:net";
-import { cpus, freemem, loadavg, totalmem } from "node:os";
+import {
+  cpus,
+  freemem,
+  loadavg,
+  type NetworkInterfaceInfo,
+  networkInterfaces,
+  totalmem,
+} from "node:os";
 import { join } from "node:path";
 import { type DeviceManager, looksLikeApk, type RawFrame } from "@localsim/devices";
 import {
@@ -25,6 +32,8 @@ import type { Audit } from "./audit/log.ts";
 export interface DaemonOptions {
   /** One concrete IP: the bridge address (or loopback in tests). Never a wildcard. */
   bind: string;
+  /** Allow an address on the local network (Wi-Fi, Ethernet), not only the cable. */
+  lan?: boolean;
   port: number;
   identity: Identity;
   /** Certificates of paired primaries. */
@@ -89,6 +98,28 @@ export interface DeviceActions {
 
 const WILDCARDS = new Set(["0.0.0.0", "::", "::0", "0:0:0:0:0:0:0:0"]);
 
+/**
+ * The cable (a Thunderbolt Bridge, bridgeN) and loopback are always allowed. Any other
+ * interface is the user's network: only with --lan, the explicit opt-in.
+ */
+export function assertLinkAllowed(
+  bind: string,
+  lan: boolean,
+  interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces(),
+): void {
+  const owner = Object.entries(interfaces).find(([, addrs]) =>
+    (addrs ?? []).some((a) => a.address === bind),
+  )?.[0];
+  // Network addresses stay out of messages and logs; only the interface is named.
+  if (!owner) throw new Error("lsimd: the bind address is not an address of this Mac");
+  if (owner === "lo0" || owner.startsWith("bridge")) return;
+  if (!lan) {
+    throw new Error(
+      `lsimd: the bind address is on ${owner}, the local network, not the cable; start with --lan to allow it`,
+    );
+  }
+}
+
 /** Past this much unsent data a viewer is lagging: drop, never queue (latency is a feature). */
 export const MAX_BUFFERED_BYTES = 512 * 1024;
 
@@ -123,6 +154,7 @@ export function sendFrame(ws: ServerWebSocket<Viewer>, key: boolean, bytes: Uint
 
 export function createDaemon(opts: DaemonOptions) {
   assertSingleInterface(opts.bind);
+  assertLinkAllowed(opts.bind, opts.lan ?? false);
   const hello: Hello = {
     protocol: PROTOCOL_VERSION,
     daemon: "lsimd",

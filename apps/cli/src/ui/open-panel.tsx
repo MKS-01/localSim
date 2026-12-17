@@ -10,6 +10,8 @@ export type LinkState =
 
 export interface OpenProps {
   rig: string;
+  /** The link in use: "cable", "Wi-Fi", "Ethernet" or "network". */
+  via?: string;
   url: string;
   link: LinkState | null;
   viewers: number;
@@ -43,7 +45,8 @@ export function OpenPanel(p: OpenProps) {
               <Text color={theme.dim}>checking…</Text>
             ) : link.linked ? (
               <Text>
-                <Text color={theme.success}>✓</Text> {p.rig} · {link.rttMs.toFixed(0)} ms
+                <Text color={theme.success}>✓</Text> {p.rig}
+                {p.via ? ` · ${p.via}` : ""} · {link.rttMs.toFixed(0)} ms
               </Text>
             ) : (
               <Text>
@@ -81,6 +84,7 @@ export function OpenPanel(p: OpenProps) {
 
 interface LiveOpts {
   rig: string;
+  via?: string;
   url: string;
   probe(): Promise<LinkState>;
   viewers(): number;
@@ -124,7 +128,16 @@ function Live(o: LiveOpts) {
     }
   });
 
-  return <OpenPanel rig={o.rig} url={o.url} link={link} viewers={viewers} note={note} />;
+  return (
+    <OpenPanel
+      rig={o.rig}
+      {...(o.via ? { via: o.via } : {})}
+      url={o.url}
+      link={link}
+      viewers={viewers}
+      note={note}
+    />
+  );
 }
 
 /** Shows the live panel until the user quits. */

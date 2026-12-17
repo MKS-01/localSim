@@ -30,8 +30,8 @@ framework: the rig only runs devices and the build commands you give it.
 | --- | --- |
 | `lsim` | Open a menu of the commands below (arrow keys and Enter); piped or in CI it prints the help |
 | `lsim rig setup`, `lsim doctor` | Set up the rig (Homebrew, Bun, JDK, Android SDK, the `_lsim` user, sleep settings) and check it |
-| `lsim pin` | Give each Mac its own identity key and swap certificates; the rig's private key never leaves the rig |
-| `lsim rig deploy [--source emulator]` | Copy the code to the rig and restart `lsimd` as `_lsim` |
+| `lsim pin [--lan]` | Give each Mac its own identity key and swap certificates; the rig's private key never leaves the rig. `--lan` also names the rig's network addresses |
+| `lsim rig deploy [--source emulator] [--lan]` | Copy the code to the rig and restart `lsimd` as `_lsim`. `--lan` lets it listen on your network instead of the cable |
 | `lsim open` | Start the local proxy, open the dashboard in Chrome, and show the rig link, device and viewers live (`o` reopens Chrome, `c` copies a sign-in URL, `q` stops) |
 
 ### The dashboard
@@ -106,7 +106,24 @@ wire contract is in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## Requirements (planned)
 
-- Two Apple silicon Macs connected by a Thunderbolt cable (LAN support later).
+- Two Apple silicon Macs connected by a Thunderbolt cable, or on the same network (opt-in,
+  below).
+
+### Without the cable (opt-in)
+
+The cable is the default: about 1 ms and steady. On the same network the rig works over
+Wi-Fi or Ethernet with the same mutual TLS and pinned keys; Wi-Fi adds delay that comes
+and goes (we measured 5–300 ms), so the screen lags more. Ethernet is close to the cable.
+
+1. With the cable still in, run `lsim pin --lan`: the rig's certificate now names its
+   network address too (same key).
+2. Give the rig a fixed address on your router (a DHCP reservation), and set `HostName`
+   for the rig in `~/.ssh/config` to it. Run `ssh <rig>` once to accept its key there.
+3. `lsim rig deploy --lan --source emulator`, then `lsim open`. The header shows the
+   link and its live round trip, e.g. `rig-alpha · linked · Wi-Fi · 6 ms`.
+
+To go back to the cable, set `HostName` to the bridge address and deploy without
+`--lan`.
 - [Bun](https://bun.sh) on the primary.
 
 ## Develop

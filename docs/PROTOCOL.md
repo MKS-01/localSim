@@ -7,13 +7,18 @@ The contract between the `lsim` proxy (primary) and `lsimd` (rig). Source of tru
 
 ## Transport
 
-- `lsimd` listens on one concrete IP (the bridge address), never a wildcard.
+- `lsimd` listens on one concrete IP, never a wildcard: the bridge address, or a
+  local-network address only when started with `--lan` (it refuses one otherwise).
 - Every connection is mutual TLS 1.3. Each side trusts only the other's pinned certificate.
   Pairing (M1) exchanges them; until then the spike pins them by hand.
 - The browser never connects to `lsimd`. It talks to the `lsim` proxy on `127.0.0.1`,
   which holds the keys and forwards `/api/<path>` to `lsimd`'s `/v1/<path>` and
   `/ws/stream` to `/v1/stream`. Request bodies are capped at 64 KiB, except a build on
-  `/api/devices/:avd/install`, which is streamed through, never buffered.
+  `/api/devices/:avd/install`, which is streamed through, never buffered. The proxy
+  answers one path itself, `GET /local/link` → `{ "via": "cable" | "Wi-Fi" | "Ethernet" |
+  "network" | null }`, since only the primary knows which link it uses.
+- The rig's certificate names every address it is reached at (`subjectAltName`); `lsim
+  pin --lan` re-issues it from the same key to add its network addresses.
 
 ## Limits
 

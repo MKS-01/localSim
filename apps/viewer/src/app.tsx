@@ -1,6 +1,6 @@
 import type { Device, LogLine, Posture } from "@localsim/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getDevices, usePoll } from "./api.ts";
+import { getDevices, getVia, usePoll } from "./api.ts";
 import styles from "./app.module.css";
 import {
   BackIcon,
@@ -895,6 +895,13 @@ function Header() {
   const status = useViewer((s) => s.stats?.status ?? "connecting");
   const devicesError = useViewer((s) => s.devicesError);
   const linked = (status === "streaming" || status === "waiting") && !devicesError;
+  const rtt = useViewer((s) => s.stats?.rttMs ?? null);
+  const [via, setVia] = useState<string | null>(null);
+  useEffect(() => {
+    void getVia().then(setVia);
+  }, []);
+  // Wi-Fi delay changes a lot from moment to moment, so the pill shows the live round trip.
+  const detail = linked ? [via, rtt === null ? null : `${Math.round(rtt)} ms`].filter(Boolean) : [];
   return (
     <header className={styles.header}>
       <span className={styles.wordmark}>
@@ -924,6 +931,7 @@ function Header() {
           aria-hidden="true"
         />
         {rig ?? "…"} · {linked ? "linked" : "not linked"}
+        {detail.length > 0 && <span className={styles.pillDetail}> · {detail.join(" · ")}</span>}
       </button>
     </header>
   );

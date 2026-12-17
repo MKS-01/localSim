@@ -10,6 +10,8 @@ interface Opts {
   rig: string;
   source: string;
   port: number;
+  /** Opt-in: reach the rig over the local network (Wi-Fi, Ethernet), not only the cable. */
+  lan: boolean;
 }
 
 function run(command: CommandName, o: Opts): Promise<number> {
@@ -19,9 +21,9 @@ function run(command: CommandName, o: Opts): Promise<number> {
     case "rig setup":
       return rigSetupCommand(o.rig);
     case "pin":
-      return pinCommand(o.rig);
+      return pinCommand(o.rig, o.lan);
     case "rig deploy":
-      return deployCommand(o.rig, o.source);
+      return deployCommand(o.rig, o.source, o.lan);
     case "open":
       return openCommand(o.rig, o.port);
   }
@@ -47,6 +49,7 @@ async function main(argv: string[]): Promise<number> {
       rig: { type: "string" },
       source: { type: "string", default: "test-pattern" },
       port: { type: "string", default: "7410" },
+      lan: { type: "boolean", default: false },
       help: { type: "boolean", short: "h" },
     },
     allowPositionals: true,
@@ -55,6 +58,7 @@ async function main(argv: string[]): Promise<number> {
     rig: values.rig ?? process.env.LSIM_RIG ?? "rig-alpha",
     source: values.source,
     port: Number(values.port),
+    lan: values.lan,
   };
   const command = positionals.join(" ");
 

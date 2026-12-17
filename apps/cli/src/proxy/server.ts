@@ -16,6 +16,8 @@ export interface ProxyOptions {
    * session cookie. Returns null for an unknown path.
    */
   assets: (path: string) => Response | null | Promise<Response | null>;
+  /** How this Mac reaches the rig ("cable", "Wi-Fi", …), shown on the page. */
+  via?: string;
 }
 
 const COOKIE = "lsim_session";
@@ -109,6 +111,10 @@ export function createProxy(opts: ProxyOptions) {
           : deny(426, "expected a WebSocket upgrade");
       }
 
+      // Answered here, not by the rig: only this Mac knows which link it is using.
+      if (url.pathname === "/local/link" && req.method === "GET") {
+        return Response.json({ via: opts.via ?? null });
+      }
       if (url.pathname.startsWith("/api/")) return forward(req, url);
       if (req.method === "GET") return asset(url.pathname, srv.port ?? opts.port);
       return deny(404, "not found");

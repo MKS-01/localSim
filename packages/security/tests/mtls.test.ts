@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import tls from "node:tls";
-import { type Identity, mtlsClientOptions, mtlsServerOptions } from "../src/index.ts";
+import {
+  type Identity,
+  identityScript,
+  mtlsClientOptions,
+  mtlsServerOptions,
+} from "../src/index.ts";
 import { testIdentities } from "../src/testing.ts";
 
 const ids = testIdentities();
@@ -98,4 +106,27 @@ describe("mtls", () => {
   test("will not build server options with no pinned peers", () => {
     expect(() => mtlsServerOptions(rig, [])).toThrow(/no pinned peers/);
   });
+});
+
+test("adding a network address re-issues the rig's cert from the same key", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lsim-id-"));
+  const run = (ips: string[]) => Bun.spawnSync(["sh", "-c", identityScript(dir, "rig-alpha", ips)]);
+  const read = (f: string) => readFileSync(join(dir, f), "utf8");
+  expect(run(["10.0.0.1"]).exitCode).toBe(0);
+  const [key, cert] = [read("identity.key"), read("identity.crt")];
+  run(["10.0.0.1"]);
+  expect(read("identity.crt")).toBe(cert); // same list: nothing re-issued
+  run(["10.0.0.1", "192.168.1.20"]);
+  expect(read("identity.key")).toBe(key);
+  const text = Bun.spawnSync([
+    "openssl",
+    "x509",
+    "-noout",
+    "-text",
+    "-in",
+    join(dir, "identity.crt"),
+  ]);
+  expect(text.stdout.toString()).toMatch(/IP Address:10\.0\.0\.1, IP Address:192\.168\.1\.20/);
+  expect(() => identityScript(dir, "rig-alpha", ["10.0.0.1; rm -rf ~"])).toThrow(/bad IP/);
+  rmSync(dir, { recursive: true });
 });
