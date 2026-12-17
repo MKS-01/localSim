@@ -1,14 +1,23 @@
 /* Devices list and Rigs: full-width pages under the header. Tokens only. */
+/*
+ * The scroll area spans the full width, so the wheel works over the margins and the
+ * scrollbar sits at the window's edge; the padding centres a 1120px column inside it.
+ */
 .page {
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 32px 24px;
+  box-sizing: border-box;
+  padding: 32px max(24px, calc((100% - 1120px) / 2 + 24px)) 48px;
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* Sections keep their height: a table box (overflow set) would otherwise be squashed. */
+.page > * {
+  flex-shrink: 0;
 }
 
 .page p {
