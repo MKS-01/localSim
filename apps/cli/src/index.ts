@@ -1,18 +1,44 @@
 import { parseArgs } from "node:util";
 import { doctorCommand } from "./commands/doctor.ts";
-import { deployCommand, openCommand, pinCommand } from "./commands/link.ts";
+import { checkRig, deployCommand, isPinned, openCommand, pinCommand } from "./commands/link.ts";
 import { rigSetupCommand } from "./commands/rig.ts";
+import { interactive } from "./theme.ts";
+import { type CommandName, showHome } from "./ui/home.tsx";
+import { printError, printHelp } from "./ui/print.tsx";
 
-const USAGE = `lsim: drive a rig Mac's emulators and builds from this Mac
+interface Opts {
+  rig: string;
+  source: string;
+  port: number;
+}
 
-  lsim doctor     [--rig <ssh-alias>]   check the rig, change nothing
-  lsim rig setup  [--rig <ssh-alias>]   install and configure what can be automated
-  lsim pin        [--rig <ssh-alias>]   pin this Mac and the rig to each other (M0 pairing stand-in)
-  lsim rig deploy [--source test-pattern|emulator]   copy lsimd to the rig and start it as _lsim
-  lsim open       [--port 7410]         start the viewer proxy and print a single-use URL
+function run(command: CommandName, o: Opts): Promise<number> {
+  switch (command) {
+    case "doctor":
+      return doctorCommand(o.rig);
+    case "rig setup":
+      return rigSetupCommand(o.rig);
+    case "pin":
+      return pinCommand(o.rig);
+    case "rig deploy":
+      return deployCommand(o.rig, o.source);
+    case "open":
+      return openCommand(o.rig, o.port);
+  }
+}
 
-  --rig defaults to $LSIM_RIG, then rig-alpha (an alias in ~/.ssh/config).
-  First time? Run scripts/rig-bootstrap.sh at each Mac.`;
+/** Runs one command; a thrown error becomes a message and exit code 1, never a stack. */
+async function guarded(command: CommandName, o: Opts): Promise<number> {
+  try {
+    return await run(command, o);
+  } catch (e) {
+    printError(`lsim ${command} failed`, (e as Error).message);
+    return 1;
+  }
+}
+
+const isCommand = (s: string): s is CommandName =>
+  ["open", "doctor", "rig setup", "pin", "rig deploy"].includes(s);
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -25,19 +51,35 @@ async function main(argv: string[]): Promise<number> {
     },
     allowPositionals: true,
   });
-  const rig = values.rig ?? process.env.LSIM_RIG ?? "rig-alpha";
+  const o: Opts = {
+    rig: values.rig ?? process.env.LSIM_RIG ?? "rig-alpha",
+    source: values.source,
+    port: Number(values.port),
+  };
   const command = positionals.join(" ");
 
-  if (values.help || command === "") {
-    console.log(USAGE);
+  if (values.help || (command === "" && !interactive())) {
+    printHelp();
     return 0;
   }
-  if (command === "doctor") return doctorCommand(rig);
-  if (command === "rig setup") return rigSetupCommand(rig);
-  if (command === "pin") return pinCommand(rig);
-  if (command === "rig deploy") return deployCommand(rig, values.source);
-  if (command === "open") return openCommand(rig, Number(values.port));
-  console.error(`unknown command: ${command}\n\n${USAGE}`);
+  if (command === "") {
+    // The menu comes back after each command, until the user quits.
+    for (;;) {
+      const picked = await showHome({
+        rig: o.rig,
+        pinned: isPinned(o.rig),
+        source: o.source,
+        check: () => checkRig(o.rig),
+      });
+      if (!picked) return 0;
+      await guarded(picked, o);
+    }
+  }
+  if (isCommand(command)) return guarded(command, o);
+  printError(
+    `unknown command: ${command}`,
+    "lsim --help lists the commands; lsim alone opens a menu.",
+  );
   return 2;
 }
 

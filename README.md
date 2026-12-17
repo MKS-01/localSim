@@ -28,10 +28,11 @@ framework: the rig only runs devices and the build commands you give it.
 
 | Command | What it does |
 | --- | --- |
+| `lsim` | Open a menu of the commands below (arrow keys and Enter); piped or in CI it prints the help |
 | `lsim rig setup`, `lsim doctor` | Set up the rig (Homebrew, Bun, JDK, Android SDK, the `_lsim` user, sleep settings) and check it |
 | `lsim pin` | Give each Mac its own identity key and swap certificates; the rig's private key never leaves the rig |
 | `lsim rig deploy [--source emulator]` | Copy the code to the rig and restart `lsimd` as `_lsim` |
-| `lsim open` | Start the local proxy and open the dashboard in Chrome |
+| `lsim open` | Start the local proxy, open the dashboard in Chrome, and show the rig link, device and viewers live (`o` reopens Chrome, `c` copies a sign-in URL, `q` stops) |
 
 ### The dashboard
 

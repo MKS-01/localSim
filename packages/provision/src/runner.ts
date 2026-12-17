@@ -22,7 +22,11 @@ async function safeCheck(step: Step, sh: RigShell): Promise<CheckResult> {
 }
 
 /** Checks only; changes nothing. Every step is checked, even after a failure. */
-export async function doctor(sh: RigShell, steps: readonly Step[]): Promise<StepReport[]> {
+export async function doctor(
+  sh: RigShell,
+  steps: readonly Step[],
+  onProgress?: (report: StepReport) => void,
+): Promise<StepReport[]> {
   const reports: StepReport[] = [];
   for (const step of steps) {
     const c = await safeCheck(step, sh);
@@ -35,7 +39,9 @@ export async function doctor(sh: RigShell, steps: readonly Step[]): Promise<Step
             detail: c.detail,
             error: `fix: lsim rig setup (${step.fix.describe})`,
           };
-    reports.push({ step, outcome });
+    const report = { step, outcome };
+    reports.push(report);
+    onProgress?.(report);
   }
   return reports;
 }
