@@ -19,7 +19,20 @@ export interface LogsMessage {
 /** Input from the page, forwarded by the worker as a control message. */
 export interface InputMessage {
   type: "input";
-  message: Extract<ControlMessage, { type: "touch" | "key" | "rotate" | "openUrl" | "app" }>;
+  message: Extract<
+    ControlMessage,
+    { type: "touch" | "key" | "rotate" | "posture" | "openUrl" | "app" }
+  >;
+}
+
+/** Page -> worker: reconnect the stream now, as a page reload would. */
+export interface ResyncRequest {
+  type: "resync";
+}
+
+/** Worker -> page: the stream reconnected; the rig resends its log history. */
+export interface ResyncedMessage {
+  type: "resynced";
 }
 
 /** Page -> worker: capture the current picture as a PNG. */
@@ -40,7 +53,14 @@ export interface NoticeMessage {
   text: string;
 }
 
-export type WorkerOut = StatsMessage | LogsMessage | ShotMessage | NoticeMessage;
+/** Worker -> page: which device the stream now shows (null: none). */
+export interface DeviceMessage {
+  type: "device";
+  avd: string | null;
+}
+
+export type WorkerOut =
+  StatsMessage | LogsMessage | ShotMessage | NoticeMessage | DeviceMessage | ResyncedMessage;
 
 export interface StatsMessage {
   type: "stats";
@@ -52,6 +72,10 @@ export interface StatsMessage {
   rttMs: number | null;
   width: number;
   height: number;
+  /** How long the shown device has gone without a first picture, in ms (0 once one is drawn). */
+  waitingMs: number;
+  /** Automatic reconnects since the device was shown. */
+  resyncs: number;
   codec: string | null;
   dropped: number;
   error: string | null;

@@ -56,6 +56,9 @@
 }
 
 .rigPill {
+  font: inherit;
+  background: none;
+  cursor: pointer;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -83,8 +86,9 @@
 /* Three columns: devices | screen | panel */
 .body {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 340px;
+  grid-template-columns: var(--left-w, 260px) minmax(0, 1fr) var(--right-w, 340px);
   min-height: 0;
+  position: relative;
 }
 
 .body[hidden] {
@@ -214,6 +218,34 @@
 .deviceTitle b {
   color: var(--text);
   font-size: 15px;
+}
+
+.back {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  padding: 4px 8px 4px 4px;
+  cursor: pointer;
+}
+
+.back:hover {
+  color: var(--accent);
+}
+
+.switcher {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px 8px;
 }
 
 .toolbar {
@@ -572,6 +604,9 @@
 .tool:focus-visible,
 .navItem:focus-visible,
 .tab:focus-visible,
+.back:focus-visible,
+.rigPill:focus-visible,
+.switcher:focus-visible,
 .device:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 2px;
@@ -596,10 +631,14 @@
 /* Medium: the device list folds away; screen and panel stay side by side. */
 @media (max-width: 1200px) {
   .body {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) var(--right-w, 300px);
   }
-  .sidebar {
+  .sidebar,
+  .splitterLeft {
     display: none;
+  }
+  .splitterRight {
+    right: calc(var(--right-w, 300px) - 4px);
   }
 }
 
@@ -631,4 +670,187 @@
     border-top: 1px solid var(--line);
     height: 60vh;
   }
+  /* Stacked: nothing to resize sideways. */
+  .splitter {
+    display: none;
+  }
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.linkButton {
+  font: inherit;
+  color: var(--dim);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  color: var(--accent);
+}
+
+.linkButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tagPlain {
+  font-size: 11px;
+  color: var(--text-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 6px;
+}
+
+/* Foldable posture: a segmented control under the toolbar. */
+.posture {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.posture legend {
+  float: left;
+  margin-right: 6px;
+  padding: 0;
+}
+
+.segment {
+  font: inherit;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  color: var(--text-2);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.segment:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.segmentOn {
+  color: var(--accent);
+  background: var(--accent-08);
+  border-color: var(--accent);
+}
+
+.segment:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+
+/* A long device name shortens rather than pushing its state onto another line. */
+.deviceRow b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deviceRow > span {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Panel resize handles: a wide invisible grip over the hairline, lit while used. */
+.splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.splitterLeft {
+  left: calc(var(--left-w, 260px) - 5px);
+}
+
+.splitterRight {
+  right: calc(var(--right-w, 340px) - 4px);
+}
+
+.splitter::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background 120ms var(--ease-out);
+}
+
+.splitter:hover::after,
+.splitterOn::after {
+  background: var(--accent);
+}
+
+.splitter:focus-visible {
+  outline: none;
+}
+
+.splitter:focus-visible::after {
+  left: 3px;
+  width: 3px;
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splitter::after {
+    transition: none;
+  }
+}
+
+/* Half-open marker: a dashed hinge down the middle of the inner screen, never in the way of a touch. */
+.hinge {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 50%;
+  z-index: 1;
+  border-left: 1px dashed var(--accent);
+  pointer-events: none;
+}
+
+.hingeLabel {
+  position: absolute;
+  top: 8px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--bg);
 }

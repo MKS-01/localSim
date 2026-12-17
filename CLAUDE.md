@@ -101,6 +101,9 @@ first public push.
   the gitignored `.lsim/private-patterns`.
 - Every security control gets a test that proves the refusal (unpaired peer, wrong
   Origin, oversized frame, out-of-scope action).
+- Keep tests lean: one test per behaviour or refusal, in the file that already covers
+  that area. No case matrices, no tests of what the type checker or a schema already
+  proves, no test per helper. Merge assertions into an existing test before adding one.
 - Sample names use NATO callsigns (`rig-alpha`, `rig-bravo`), never real names.
 - Viewer UI follows Ghost (`/mks:ghost-design`) through `packages/design-tokens` only:
   no raw hex in components.

@@ -13,6 +13,8 @@ reason). Never imply a skipped tier passed.
    `packages/protocol`, the proxy or `lsimd` routes must keep the **refusal tests**
    green: an unpaired peer, a wrong Origin or Host, an oversized frame and an
    out-of-scope action are all rejected. A new control adds its own refusal test.
+   Keep the suite lean: a change adds at most one test per new behaviour or refusal,
+   extending an existing test where one fits. No case matrices or helper-by-helper tests.
 3. **Swift helper:** `make helper`, only when `native/` changed.
 4. **Run it (manual handoff):** anything touching a device, the link or the stream runs
    on the rig. Deploy, start it, then stop and tell the user exactly what to open on the

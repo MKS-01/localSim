@@ -1,18 +1,27 @@
-import type { LogLine } from "@localsim/protocol";
-import { useEffect, useMemo, useRef, useState } from "react";
+import type { Device, LogLine, Posture } from "@localsim/protocol";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getDevices, usePoll } from "./api.ts";
 import styles from "./app.module.css";
 import {
   BackIcon,
   CameraIcon,
+  FoldClosedIcon,
+  FoldHalfIcon,
+  FoldOpenIcon,
   HomeIcon,
   LinkIcon,
   RecentsIcon,
   RecordIcon,
   RotateIcon,
 } from "./icons.tsx";
+import { Splitter, usePanelWidths } from "./panels.tsx";
+import { Spinner } from "./screens/art.tsx";
+import { DevicesScreen, openDevice } from "./screens/devices.tsx";
+import { RigsScreen } from "./screens/rigs.tsx";
 import { type Page, type PanelTab, useViewer } from "./store.ts";
 import type {
   InputMessage,
+  ResyncRequest,
   ShotRequest,
   StartMessage,
   StreamStatus,
@@ -39,7 +48,8 @@ function download(blob: Blob, ext: string) {
   const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `lsim-pixel-8-${stamp}.${ext}`;
+  const avd = useViewer.getState().shown ?? "device";
+  a.download = `lsim-${avd.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${stamp}.${ext}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
@@ -54,6 +64,11 @@ function screenshot() {
     } else notify("error", "Nothing on screen to capture yet.");
   };
   worker.postMessage({ type: "shot" } satisfies ShotRequest);
+}
+
+/** Reconnects the stream so the rig replays its latest picture: what a page reload did. */
+function reloadStream() {
+  worker?.postMessage({ type: "resync" } satisfies ResyncRequest);
 }
 
 function send(message: InputMessage["message"]) {
@@ -98,6 +113,9 @@ function Screen() {
       if (m.type === "stats") setStats(m);
       else if (m.type === "logs") useViewer.getState().addLogs(m.lines);
       else if (m.type === "notice") notify(m.level, m.text);
+      else if (m.type === "device") useViewer.getState().setShown(m.avd);
+      else if (m.type === "resynced")
+        useViewer.getState().clearLogs(); // the rig resends them
       else if (m.type === "shot") {
         onShot?.(m.png);
         onShot = null;
@@ -125,6 +143,7 @@ function Screen() {
     <div className={styles.fit}>
       <div className={styles.frame}>
         <ScreenEmpty />
+        <HingeMark />
         <canvas
           ref={ref}
           className={styles.screen}
@@ -190,19 +209,74 @@ function Tool({
   );
 }
 
+/** Half open looks like open on screen: a hinge line over the picture says which it is. */
+function HingeMark() {
+  const shown = useShownDevice();
+  const posture = useViewer((s) => (shown ? s.postures[shown.avd] : undefined));
+  const streaming = useViewer((s) => s.stats?.status === "streaming");
+  if (posture !== "half" || !streaming) return null;
+  return (
+    <div className={styles.hinge} aria-hidden="true">
+      <span className={styles.hingeLabel}>half open · hinge</span>
+    </div>
+  );
+}
+
+const POSTURES: Record<Posture, { label: string; icon: React.ReactNode }> = {
+  closed: { label: "Closed", icon: <FoldClosedIcon /> },
+  half: { label: "Half open", icon: <FoldHalfIcon /> },
+  open: { label: "Open", icon: <FoldOpenIcon /> },
+};
+
+/** Fold, half-open or unfold a foldable. Only shown for a device that folds. */
+function PostureControl({ device, live }: { device: Device; live: boolean }) {
+  const current = useViewer((s) => s.postures[device.avd] ?? "open");
+  const postures = device.postures ?? [];
+  if (postures.length === 0) return null;
+  return (
+    <fieldset className={styles.posture}>
+      <legend className={styles.label}>POSTURE</legend>
+      {postures.map((p) => {
+        const on = p === current;
+        return (
+          <button
+            key={p}
+            type="button"
+            className={`${styles.segment} ${on ? styles.segmentOn : ""}`}
+            aria-pressed={on}
+            disabled={!live}
+            title={live ? undefined : "Waiting for the device"}
+            onClick={() => {
+              if (on) return;
+              useViewer.getState().setPosture(device.avd, p);
+              send({ type: "posture", to: p });
+            }}
+          >
+            {POSTURES[p].icon}
+            {POSTURES[p].label}
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
 /** What to show in the bezel while there is no picture: why, and what to do about it. */
 function ScreenEmpty() {
   const status = useViewer((s) => s.stats?.status ?? "connecting");
   const reason = useViewer((s) => s.stats?.reason ?? null);
   const error = useViewer((s) => s.stats?.error ?? null);
   const rig = useViewer((s) => s.rig) ?? "the rig";
+  const shownName = useShownDevice()?.name ?? null;
+  const waitingMs = useViewer((s) => s.stats?.waitingMs ?? 0);
+  const resyncs = useViewer((s) => s.stats?.resyncs ?? 0);
   if (status === "streaming") return null;
 
   let body: React.ReactNode;
   if (status === "connecting") {
     body = (
-      <p className={styles.dim}>
-        <span aria-hidden="true">…</span> Reaching {rig}
+      <p className={styles.loading}>
+        <Spinner /> Reaching {rig}
       </p>
     );
   } else if (status === "lost") {
@@ -226,20 +300,62 @@ function ScreenEmpty() {
         </ol>
       </>
     );
+  } else if (status === "waiting" && shownName) {
+    // Words move on with the wait, so a long one never looks like a hang.
+    const slow = waitingMs > 4000;
+    const gaveUp = resyncs >= 3 && waitingMs > 6000;
+    body = (
+      <>
+        <b className={styles.loading}>
+          {!gaveUp && <Spinner />}
+          {gaveUp
+            ? `No picture from ${shownName} yet`
+            : slow
+              ? `Still opening ${shownName}`
+              : `Opening ${shownName}`}
+        </b>
+        <p>
+          {gaveUp
+            ? "The rig sent nothing after three reconnects. Android may still be starting its home screen, or the encoder on the rig stopped."
+            : resyncs > 0
+              ? `Reconnecting the stream to get a fresh picture (try ${resyncs} of 3).`
+              : slow
+                ? "An emulator only sends a picture when its screen changes. Reconnecting to get the latest one."
+                : "Connecting to its screen and waiting for the first picture."}
+        </p>
+        {(slow || gaveUp) && (
+          <div className={styles.row}>
+            <button type="button" className={styles.tool} onClick={reloadStream}>
+              Reload stream
+            </button>
+            <button
+              type="button"
+              className={styles.tool}
+              onClick={() => useViewer.getState().setView("list")}
+            >
+              All devices
+            </button>
+          </div>
+        )}
+        {gaveUp && (
+          <p className={styles.dim}>
+            Still stuck? Check the rig: <code>lsim doctor</code>
+          </p>
+        )}
+      </>
+    );
   } else if (status === "waiting") {
     body = (
       <>
-        <b>No device running</b>
-        <p>
-          {rig} is linked, but no emulator is streaming. Start the Android emulator on the rig; the
-          screen appears here by itself.
-        </p>
-        <ol className={styles.steps}>
-          <li>Start the emulator on the rig as _lsim (by hand until M1).</li>
-          <li>
-            Make sure lsimd streams it: <code>lsim rig deploy --source emulator</code>
-          </li>
-        </ol>
+        <b>No device shown</b>
+        <p>{rig} is linked, but no device is open. Boot or open one from the device list.</p>
+        <button
+          type="button"
+          className={styles.tool}
+          onClick={() => useViewer.getState().setView("list")}
+        >
+          All devices
+        </button>
       </>
     );
   } else {
@@ -277,6 +393,10 @@ function Stats() {
       {st.codec && <span>{st.codec}</span>}
       {st.dropped > 0 && <span>{st.dropped} skipped</span>}
       {st.error && <span className={styles.bad}>{st.error}</span>}
+      {/* A still screen and a frozen one look the same; this is the way out of the second. */}
+      <button type="button" className={styles.linkButton} onClick={reloadStream}>
+        ↻ Reload stream
+      </button>
     </div>
   );
 }
@@ -375,7 +495,43 @@ function Notice() {
   );
 }
 
+/** The device the stream shows, from the last device list. */
+function useShownDevice() {
+  const shown = useViewer((s) => s.shown);
+  const devices = useViewer((s) => s.devices);
+  return devices?.find((d) => d.avd === shown) ?? null;
+}
+
+/** Jump between running devices without going back to the list. */
+function DeviceSwitcher() {
+  const shown = useViewer((s) => s.shown);
+  const devices = useViewer((s) => s.devices);
+  const running = devices?.filter((d) => d.state === "running") ?? [];
+  if (running.length === 0) return <b>No device</b>;
+  return (
+    <>
+      <label htmlFor="switch-device" className={styles.srOnly}>
+        Device
+      </label>
+      <select
+        id="switch-device"
+        className={styles.switcher}
+        value={shown ?? ""}
+        onChange={(e) => e.target.value && openDevice(e.target.value)}
+      >
+        {!shown && <option value="">Choose a device</option>}
+        {running.map((d) => (
+          <option key={d.avd} value={d.avd}>
+            {d.name}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
 function DeviceStage() {
+  const device = useShownDevice();
   const status = useViewer((s) => s.stats?.status ?? "connecting");
   const width = useViewer((s) => s.stats?.width ?? 0);
   const height = useViewer((s) => s.stats?.height ?? 0);
@@ -387,14 +543,22 @@ function DeviceStage() {
   return (
     <main className={styles.stage}>
       <div className={styles.deviceTitle}>
-        {live ? (
+        <button
+          type="button"
+          className={styles.back}
+          onClick={() => useViewer.getState().setView("list")}
+        >
+          <BackIcon /> Devices
+        </button>
+        <DeviceSwitcher />
+        {device && (
           <>
-            <b>Pixel 8</b>
             <span className={styles.tagAndroid}>ANDROID</span>
-            <span>API 36 · arm64</span>
+            {device.postures && <span className={styles.tagPlain}>FOLDABLE</span>}
+            <span>
+              {[device.api ? `API ${device.api}` : null, device.abi].filter(Boolean).join(" · ")}
+            </span>
           </>
-        ) : (
-          <b>No device</b>
         )}
         <span className={s.tone}>
           <span aria-hidden="true">{s.glyph}</span> {s.label}
@@ -439,6 +603,7 @@ function DeviceStage() {
           onClick={live ? () => setUrlOpen((v) => !v) : undefined}
         />
       </div>
+      {device && <PostureControl device={device} live={live} />}
       {urlOpen && <OpenUrl onDone={() => setUrlOpen(false)} />}
       <Notice />
       <Screen />
@@ -448,56 +613,45 @@ function DeviceStage() {
 }
 
 function Sidebar() {
-  const status = useViewer((s) => s.stats?.status ?? "connecting");
+  const devices = useViewer((s) => s.devices) ?? [];
+  const shown = useViewer((s) => s.shown);
   return (
     <aside className={styles.sidebar} aria-label="Devices and tunnels">
       <section className={styles.group}>
         <h2 className={styles.label}>DEVICES</h2>
-        {status === "streaming" ? (
-          <button
-            type="button"
-            className={`${styles.device} ${styles.deviceOn}`}
-            aria-pressed="true"
-          >
-            <span className={styles.deviceRow}>
-              <b>Pixel 8</b>
-              <span className={styles.ok}>
-                <span aria-hidden="true">✓</span> running
+        {devices.map((d) => {
+          const on = d.avd === shown;
+          const running = d.state === "running";
+          return (
+            <button
+              key={d.avd}
+              type="button"
+              className={`${styles.device} ${on ? styles.deviceOn : ""}`}
+              aria-pressed={on}
+              disabled={!running}
+              onClick={() => !on && openDevice(d.avd)}
+            >
+              <span className={styles.deviceRow}>
+                <b>{d.name}</b>
+                <span className={running ? styles.ok : styles.dim}>
+                  <span aria-hidden="true">{running ? "✓" : d.state === "off" ? "○" : "…"}</span>{" "}
+                  {d.state}
+                </span>
               </span>
-            </span>
-            <span className={styles.deviceSub}>
-              <span className={styles.tagAndroid}>ANDROID</span>API 36 · arm64
-            </span>
-          </button>
-        ) : (
-          <div className={styles.deviceEmpty}>
-            {status === "waiting" ? (
-              <>
-                <b>No devices running</b>
-                <span>Start the emulator on the rig.</span>
-              </>
-            ) : status === "unsupported" ? (
-              <b>Devices need a desktop Chrome</b>
-            ) : (
-              <>
-                <b>Rig not linked</b>
-                <span>Devices appear once the rig answers.</span>
-              </>
-            )}
-          </div>
-        )}
-        <button type="button" className={`${styles.device} ${styles.deviceFuture}`} disabled>
-          <b>iPhone simulator</b>
-          <span className={styles.deviceSub}>
-            <span className={styles.tagIos}>iOS</span>arrives in M3
-          </span>
+              <span className={styles.deviceSub}>
+                <span className={styles.tagAndroid}>ANDROID</span>
+                {d.api ? `API ${d.api}` : d.avd}
+              </span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className={styles.newDevice}
+          onClick={() => useViewer.getState().setView("list")}
+        >
+          All devices
         </button>
-        <button type="button" className={styles.newDevice} disabled>
-          + New device
-        </button>
-        <p className={styles.note}>
-          Creating devices from here arrives in M1; today the rig has one.
-        </p>
       </section>
 
       <section className={styles.group}>
@@ -509,7 +663,7 @@ function Sidebar() {
 
       <section className={styles.group}>
         <h2 className={styles.label}>RIG LOAD</h2>
-        <p className={styles.note}>CPU and memory from the rig: not reported yet.</p>
+        <p className={styles.note}>CPU and memory are on the Rigs page.</p>
       </section>
     </aside>
   );
@@ -739,7 +893,8 @@ function Header() {
   const page = useViewer((s) => s.page);
   const setPage = useViewer((s) => s.setPage);
   const status = useViewer((s) => s.stats?.status ?? "connecting");
-  const linked = status === "streaming" || status === "waiting";
+  const devicesError = useViewer((s) => s.devicesError);
+  const linked = (status === "streaming" || status === "waiting") && !devicesError;
   return (
     <header className={styles.header}>
       <span className={styles.wordmark}>
@@ -758,13 +913,18 @@ function Header() {
           </button>
         ))}
       </nav>
-      <span className={styles.rigPill}>
+      <button
+        type="button"
+        className={styles.rigPill}
+        onClick={() => setPage("rigs")}
+        title={linked ? "Rig status" : "Not linked: see what to check"}
+      >
         <span
           className={`${styles.dot} ${linked ? styles.dotOn : styles.dotOff}`}
           aria-hidden="true"
         />
         {rig ?? "…"} · {linked ? "linked" : "not linked"}
-      </span>
+      </button>
     </header>
   );
 }
@@ -772,6 +932,7 @@ function Header() {
 export function App() {
   const setRig = useViewer((s) => s.setRig);
   const page = useViewer((s) => s.page);
+  const view = useViewer((s) => s.view);
   useEffect(() => {
     fetch("/api/hello")
       .then((r) => r.json() as Promise<{ rig: string }>)
@@ -779,27 +940,56 @@ export function App() {
       .catch(() => {});
   }, [setRig]);
 
+  const refresh = useCallback(() => {
+    getDevices()
+      .then((l) => {
+        const st = useViewer.getState();
+        st.setDevices(l.devices);
+        st.setDevicesError(null);
+        st.setShown(l.active);
+      })
+      .catch((e: Error) => {
+        const st = useViewer.getState();
+        st.setDevices(null);
+        st.setDevicesError(e.message);
+      });
+  }, []);
+  usePoll(refresh, 2000);
+
+  const onDevice = page === "devices" && view === "device";
+  const panels = usePanelWidths();
   return (
     <div className={styles.shell}>
       <Header />
       {/* Hidden, not unmounted: the stream canvas belongs to the worker for the page's life. */}
-      <div className={styles.body} hidden={page !== "devices"}>
+      <div className={styles.body} hidden={!onDevice} style={panels.style}>
         <Sidebar />
         <DeviceStage />
         <Panel />
+        {/* On the grid, not in the panels: a scrolling panel would clip or carry them away. */}
+        <Splitter
+          side="left"
+          width={panels.widths.left}
+          onResize={panels.set}
+          onReset={panels.reset}
+        />
+        <Splitter
+          side="right"
+          width={panels.widths.right}
+          onResize={panels.set}
+          onReset={panels.reset}
+        />
       </div>
+      {page === "devices" && view === "list" && (
+        <DevicesScreen refresh={refresh} notice={<Notice />} />
+      )}
       {page === "builds" && (
         <Placeholder
           title="Builds"
-          text="Sync your project to the rig, run its lsim.toml recipe there, and install the result. Arrives in M2."
+          text="Sync your project to the rig, run its lsim.toml recipe there, and install the result. Arrives in M2; until then, install an .apk from the Devices page."
         />
       )}
-      {page === "rigs" && (
-        <Placeholder
-          title="Rigs"
-          text="Pair a rig by comparing six digits on both Macs, and see each rig's link and health. Arrives in M1; today, lsim pin does the pairing."
-        />
-      )}
+      {page === "rigs" && <RigsScreen visible />}
     </div>
   );
 }

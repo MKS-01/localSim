@@ -1,0 +1,420 @@
+import type { Device } from "@localsim/protocol";
+import { useEffect, useRef, useState } from "react";
+import { type DeviceAction, deviceAction, installBuild, MAX_BUILD_BYTES } from "../api.ts";
+import { useViewer } from "../store.ts";
+import { EmptyDeviceArt, LinkArt, Spinner } from "./art.tsx";
+import { RigOffline } from "./offline.tsx";
+import s from "./screens.module.css";
+
+const sx = s;
+
+import { SetupGuide } from "./setup.tsx";
+
+const STATE: Record<Device["state"], { glyph: string; label: string; tone: string }> = {
+  off: { glyph: "○", label: "off", tone: s.dim ?? "" },
+  booting: { glyph: "…", label: "booting", tone: s.dim ?? "" },
+  running: { glyph: "✓", label: "running", tone: s.ok ?? "" },
+  stopping: { glyph: "…", label: "stopping", tone: s.dim ?? "" },
+};
+
+const notify = (ok: boolean, text: string) =>
+  useViewer.getState().setNotice(ok ? "info" : "error", text);
+
+/** Shows a running device on the stream, then opens its screen. */
+export async function openDevice(avd: string) {
+  const r = await deviceAction(avd, "select");
+  if (!r.ok) return notify(false, r.text);
+  useViewer.getState().setView("device");
+}
+
+/** When each boot or stop started, so a card remounted by navigation keeps its clock. */
+const startedAt = new Map<string, number>();
+/** lsimd gives up on a boot after this long (packages/devices bootTimeoutMs). */
+const BOOT_LIMIT_S = 180;
+
+function bootPhase(s: number): string {
+  if (s < 8) return "Starting the emulator";
+  if (s < 45) return "Android is booting";
+  if (s < 120) return "Still booting: a first boot can take two minutes";
+  return `Taking longer than usual. lsimd stops trying at ${BOOT_LIMIT_S / 60} minutes`;
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** Seconds since this device's boot or stop began, ticking while it is in progress. */
+function useElapsed(avd: string, active: boolean): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!active) {
+      startedAt.delete(avd);
+      return;
+    }
+    if (!startedAt.has(avd)) startedAt.set(avd, Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [avd, active]);
+  const from = startedAt.get(avd);
+  return from === undefined ? 0 : Math.max(0, Math.round((now - from) / 1000));
+}
+
+function Progress({ d }: { d: Device }) {
+  const booting = d.state === "booting";
+  const s = useElapsed(d.avd, true);
+  // An estimate, so it never reaches the end: the words and the clock are the truth.
+  const fill = booting ? Math.min(0.9, s / 60) : Math.min(0.9, s / 10);
+  return (
+    <div className={sx.progress}>
+      <div className={sx.progressRow}>
+        <Spinner />
+        <span role="status">{booting ? bootPhase(s) : "Stopping the emulator"}</span>
+        <span className={sx.progressTime} aria-hidden="true">
+          {clock(s)}
+        </span>
+      </div>
+      <div className={sx.bar} aria-hidden="true">
+        <div className={sx.barFill} style={{ width: `${Math.round(fill * 100)}%` }} />
+      </div>
+      {booting && (
+        <p className={sx.hint}>Open appears here when Android is up. You can leave this page.</p>
+      )}
+    </div>
+  );
+}
+
+function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
+  const [busy, setBusy] = useState<DeviceAction | "open" | null>(null);
+  const st = STATE[d.state];
+  const act = async (action: DeviceAction) => {
+    setBusy(action);
+    if (action === "boot" || action === "stop") startedAt.set(d.avd, Date.now());
+    const r = await deviceAction(d.avd, action);
+    setBusy(null);
+    if (!r.ok) {
+      startedAt.delete(d.avd);
+      notify(false, r.text);
+    }
+    refresh();
+  };
+  const open = async () => {
+    setBusy("open");
+    await openDevice(d.avd);
+    setBusy(null);
+  };
+
+  // Say what a boot came to, once, when the state moves on from booting.
+  const prev = useRef(d.state);
+  useEffect(() => {
+    if (prev.current === "booting" && d.state === "running") {
+      notify(true, `${d.name} is up. Press Open to see its screen.`);
+    } else if (prev.current === "booting" && d.state === "off") {
+      notify(
+        false,
+        `${d.name} did not finish booting, so lsimd stopped it. Try Boot again; if it fails twice, run lsim doctor.`,
+      );
+    }
+    prev.current = d.state;
+  }, [d.state, d.name]);
+
+  const running = d.state === "running";
+  const inProgress = d.state === "booting" || d.state === "stopping" || busy === "boot";
+  return (
+    <li className={`${s.card} ${running ? s.cardOn : ""}`}>
+      <div className={s.cardRow}>
+        <b>{d.name}</b>
+        <span className={st.tone}>
+          <span aria-hidden="true">{st.glyph}</span> {st.label}
+        </span>
+      </div>
+      <div className={s.cardSub}>
+        <span className={s.tagAndroid}>ANDROID</span>
+        {d.postures && <span className={s.tagPlain}>FOLDABLE</span>}
+        {[d.api ? `API ${d.api}` : null, d.abi].filter(Boolean).join(" · ") || d.avd}
+      </div>
+      <div className={s.cardActions}>
+        {running && (
+          <>
+            <button type="button" className={s.primary} disabled={busy !== null} onClick={open}>
+              {busy === "open" ? (
+                <>
+                  <Spinner /> Opening…
+                </>
+              ) : (
+                "Open"
+              )}
+            </button>
+            <button
+              type="button"
+              className={s.button}
+              disabled={busy !== null}
+              onClick={() => act("stop")}
+            >
+              Stop
+            </button>
+          </>
+        )}
+        {d.state === "off" && busy !== "boot" && (
+          <button
+            type="button"
+            className={s.buttonAccent}
+            disabled={busy !== null}
+            onClick={() => act("boot")}
+          >
+            Boot
+          </button>
+        )}
+        {inProgress && !running && (
+          <Progress d={busy === "boot" ? { ...d, state: "booting" } : d} />
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Install({ devices }: { devices: Device[] }) {
+  const running = devices.filter((d) => d.state === "running");
+  const [file, setFile] = useState<File | null>(null);
+  const [target, setTarget] = useState("");
+  const [drag, setDrag] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const avd = running.some((d) => d.avd === target)
+    ? target
+    : running.length === 1
+      ? (running[0]?.avd ?? "")
+      : "";
+
+  const pick = (f: File | undefined) => {
+    setResult(null);
+    if (!f) return;
+    if (/\.aab$/i.test(f.name)) {
+      setFile(null);
+      return setResult({
+        ok: false,
+        text: "An .aab needs bundletool to install; that arrives with builds (M2). Use an .apk.",
+      });
+    }
+    if (!/\.apk$/i.test(f.name)) {
+      setFile(null);
+      return setResult({ ok: false, text: "Only .apk files install on Android." });
+    }
+    if (f.size > MAX_BUILD_BYTES) {
+      setFile(null);
+      return setResult({ ok: false, text: "That build is over 512 MB." });
+    }
+    setFile(f);
+  };
+
+  const install = async () => {
+    if (!file || !avd) return;
+    setProgress(0);
+    setResult(null);
+    const r = await installBuild(avd, file, setProgress);
+    setProgress(null);
+    setResult(r);
+    if (r.ok) setFile(null);
+  };
+
+  const uploading = progress !== null;
+  const note = uploading
+    ? `… ${progress < 1 ? `Uploading ${Math.round(progress * 100)}%` : "Installing"} on the rig`
+    : result
+      ? `${result.ok ? "✓" : "✕"} ${result.text}`
+      : running.length === 0
+        ? "Boot a device first: a build installs only on a running device."
+        : "Up to 512 MB. The build goes through this Mac's lsim proxy to the rig, installs as _lsim, and is audited.";
+
+  return (
+    <section aria-labelledby="install-h" className={s.section}>
+      <h2 id="install-h" className={s.label}>
+        INSTALL A BUILD
+      </h2>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: drop is a mouse shortcut; "Choose file…" is the keyboard path */}
+      <div
+        className={`${s.drop} ${drag ? s.dropOn : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          pick(e.dataTransfer.files[0]);
+        }}
+      >
+        <div className={s.dropText}>
+          <b>{drag ? "Drop to add this build" : (file?.name ?? "Drop an .apk here")}</b>
+          <span className={s.dim}>
+            {file
+              ? `${(file.size / 1024 / 1024).toFixed(1)} MB · pick the device, then Install`
+              : "or choose a file from this Mac"}
+          </span>
+        </div>
+        <div className={s.dropControls}>
+          <label htmlFor="install-target" className={s.dim}>
+            Install on
+          </label>
+          <select
+            id="install-target"
+            className={s.select}
+            value={avd}
+            onChange={(e) => setTarget(e.target.value)}
+            disabled={running.length === 0}
+          >
+            <option value="">{running.length ? "Choose a device" : "No device running"}</option>
+            {running.map((d) => (
+              <option key={d.avd} value={d.avd}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <label className={s.button}>
+            Choose file…
+            <input
+              type="file"
+              accept=".apk"
+              className={s.srOnly}
+              onChange={(e) => {
+                pick(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className={s.primary}
+            disabled={!file || !avd || uploading}
+            onClick={install}
+          >
+            {uploading ? "Installing…" : "Install"}
+          </button>
+        </div>
+      </div>
+      <p role="status" className={result ? (result.ok ? s.ok : s.bad) : s.dim}>
+        {note}
+      </p>
+    </section>
+  );
+}
+
+function Problem({
+  art,
+  title,
+  text,
+  steps,
+  bad,
+}: {
+  art?: React.ReactNode;
+  title: string;
+  text: string;
+  steps: React.ReactNode[];
+  bad?: boolean;
+}) {
+  return (
+    <div className={s.problem}>
+      {art}
+      <b className={bad ? s.bad : undefined}>
+        {bad && <span aria-hidden="true">✕ </span>}
+        {title}
+      </b>
+      <p>{text}</p>
+      <ol>
+        {steps.map((step, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list of steps
+          <li key={i}>{step}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function DevicesScreen({
+  refresh,
+  notice,
+}: {
+  refresh: () => void;
+  notice: React.ReactNode;
+}) {
+  const devices = useViewer((st) => st.devices);
+  const rig = useViewer((st) => st.rig) ?? "the rig";
+  const status = useViewer((st) => st.stats?.status ?? "connecting");
+  const reason = useViewer((st) => st.stats?.reason ?? null);
+  const devicesError = useViewer((st) => st.devicesError);
+  const running = devices?.filter((d) => d.state === "running").length ?? 0;
+
+  let body: React.ReactNode;
+  if (devices === null && (devicesError || status === "lost" || status === "unsupported")) {
+    body = <RigOffline rig={rig} reason={devicesError ?? reason} retry={refresh} />;
+  } else if (devices === null) {
+    body = (
+      <div className={s.problem} role="status">
+        <LinkArt state="connecting" right={rig} />
+        <p className={s.dim}>… Asking {rig} for its devices</p>
+      </div>
+    );
+  } else if (devices.length === 0) {
+    body = (
+      <Problem
+        art={<EmptyDeviceArt />}
+        title="No devices on the rig yet"
+        text={`${rig} is linked, but lsimd lists no Android virtual devices.`}
+        steps={[
+          <>
+            Serve the rig's AVDs: <code>lsim rig deploy --source emulator</code>
+          </>,
+          <>
+            No AVD yet? Create one on the rig as _lsim with <code>avdmanager create avd</code>,
+            using the system image <code>lsim rig setup</code> installed.
+          </>,
+        ]}
+      />
+    );
+  } else {
+    body = (
+      <>
+        <ul className={s.cards}>
+          {devices.map((d) => (
+            <DeviceCard key={d.avd} d={d} refresh={refresh} />
+          ))}
+          <li className={`${s.card} ${s.cardFuture}`}>
+            <b>iPhone simulator</b>
+            <div className={s.cardSub}>
+              <span className={s.tagIos}>iOS</span>arrives in M3
+            </div>
+          </li>
+        </ul>
+        <p className={s.dim}>
+          Nothing starts on its own: each device stays off until you boot it. Boot and Stop run on
+          the rig as _lsim and are written to its audit log.
+        </p>
+        <Install devices={devices} />
+      </>
+    );
+  }
+
+  return (
+    <main className={s.page}>
+      <div className={s.titleRow}>
+        <h1 className={s.label}>DEVICES ON {rig.toUpperCase()}</h1>
+        {devices && devices.length > 0 && (
+          <span className={s.dim}>
+            {devices.length} {devices.length === 1 ? "device" : "devices"} · {running} running
+          </span>
+        )}
+      </div>
+      {notice}
+      {devices && devices.length > 0 ? (
+        body
+      ) : (
+        // Not set up yet: the state on the left, the whole way there on the right.
+        <div className={s.split}>
+          {body}
+          <SetupGuide
+            rig={rig}
+            seen={{ linked: devices !== null, hasDevices: false, hasRunning: false }}
+          />
+        </div>
+      )}
+    </main>
+  );
+}

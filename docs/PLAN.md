@@ -3,6 +3,39 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-17 · M0 step 3: devices home, boot on demand, install from the browser
+
+### Decided
+
+- **The device list is the dashboard's default page; nothing boots on its own.** Every
+  AVD starts `off` until the user presses Boot. lsimd lists `_lsim`'s AVDs, boots them
+  headless on demand (console from 5554, gRPC from 8554, token required) and shows only
+  the device a viewer selects. Reason: a spare Mac should not spend 4–6 GB per emulator
+  nobody asked for. Replaces starting the emulator by hand before lsimd, and covers M0
+  acceptance item 1 from the dashboard instead of a CLI command.
+- **Switching devices restarts the stream, not the socket.** The rig sends a `device`
+  message and the next frame is a key frame; the viewer never shows the old picture.
+- **APK install from the browser, pulled forward from M2.** Upload streams through the
+  proxy (64 KiB cap lifted on that one path only, 512 MiB there) to a private file on
+  the rig, is checked for the zip signature, installed as `_lsim` and audited.
+  Rejected for now: `.aab` (needs bundletool, lands with M2 builds).
+- **Rigs page is read-only**: identity, health, peers by callsign and fingerprint, recent
+  audit entries. Pairing stays M1.
+- **Tests stay lean**: one test per behaviour or refusal (now in `CLAUDE.md` and the
+  verify skill).
+- **A silent stream recovers on its own.** An idle emulator sends no new frames, so a
+  lost key frame froze the picture until a page reload. The worker now decodes frames
+  strictly in order and, after 4 s without a picture (or 1.5 s of undecodable frames),
+  reconnects so lsimd replays its latest key frame, up to 3 times; then it says so, with
+  a Reload stream button. lsimd tells viewers when its video source stops.
+- **Foldables are supported.** Frames now take up to 32 MiB over the emulator's gRPC
+  (a near-square inner screen is ~7.4 MB raw, past the 4 MiB default, which had
+  stopped the stream). Touches map onto the folded screen's region. Postures (`closed`,
+  `half`, `open`) come from the AVD's hinge config and go through `setPosture`; the
+  answer quotes Android's committed device state, since half and open look alike.
+  Open question: an unfolded frame has about twice the pixels of a phone's, so its
+  latency needs measuring.
+
 ## 2026-12-17 · M0 step 2: reaching the rig
 
 ### Decided

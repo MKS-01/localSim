@@ -56,3 +56,23 @@ export const LinkIcon = () => (
     <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   </Icon>
 );
+
+// Fold postures, seen from the side the user holds: one panel, a book half open, both flat.
+export const FoldClosedIcon = () => (
+  <Icon>
+    <rect x="8" y="3" width="8" height="18" rx="2" />
+    <path d="M11 18h2" />
+  </Icon>
+);
+export const FoldHalfIcon = () => (
+  <Icon>
+    <path d="M3 20h11" />
+    <path d="M14 20l6-13" />
+  </Icon>
+);
+export const FoldOpenIcon = () => (
+  <Icon>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M12 5v14" strokeDasharray="2 2" />
+  </Icon>
+);

@@ -33,21 +33,42 @@ framework: the rig only runs devices and the build commands you give it.
 | `lsim rig deploy [--source emulator]` | Copy the code to the rig and restart `lsimd` as `_lsim` |
 | `lsim open` | Start the local proxy and open the dashboard in Chrome |
 
-### The dashboard (Devices)
+### The dashboard
+
+**Devices** (the page it opens on) lists the rig's Android virtual devices. Nothing
+starts on its own: each device stays off until you press **Boot**, and **Stop** shuts
+it down. **Open** shows a running device's live screen; a switcher next to its name
+jumps between running devices. **Install a build**: drop an `.apk` on the page or
+choose one (up to 512 MB), pick a running device, and it installs on the rig as
+`_lsim`. Boots, stops and installs go to the rig's audit log.
+
+**Rigs** shows the rig's link, key fingerprint, lsimd version and uptime, CPU and
+memory, the paired machines and recent audit-log entries.
+
+On a device's screen:
 
 - Live screen of the rig's Android emulator, decoded in the browser (H.264, WebCodecs).
   A still screen shows the moment you connect.
 - Taps, swipes and typing on the device; Back, Home and Recents.
 - Rotate between portrait and landscape; the picture changes shape to match.
+- Foldables (tagged FOLDABLE): Closed, Half open and Open. The rig confirms the posture
+  Android reports; half open marks the hinge on the screen.
 - Screenshot (full-resolution PNG) and Record (video), saved to Downloads.
 - Open URL: a web link or deep link opens on the device.
 - App tab: Launch, Force stop, Clear data and Uninstall by package name. Clear data
   and Uninstall need a second click.
 - Logs tab: live logcat with a text filter, a level filter (V D I W E) and auto-scroll;
   the last 500 lines appear on connect.
-- Stats under the screen: fps, decode time, round-trip time, size, codec.
+- Stats under the screen: fps, decode time, round-trip time, size, codec, and
+  **Reload stream** for a picture that looks frozen.
 - Empty states when there is no picture: "Rig not linked" (with the reason and what to
-  check) or "No device running" (rig linked, no emulator streaming).
+  check), "No device shown" (rig linked, nothing open), or "Opening <device>", which
+  reconnects on its own up to three times before saying the rig sent nothing.
+- The side panels resize: drag their inner edge (or focus it and use the arrow keys);
+  double-click resets. Sizes are saved and follow the window width until you drag.
+
+When the rig can't be reached, Devices and Rigs say "No rig connected" with the reason
+and what to try, next to a setup checklist that ticks off what the dashboard can see.
 - Layout follows the plan canvas, and adapts: three columns from 1200 px, two from
   860 px, one below that.
 
@@ -69,9 +90,10 @@ framework: the rig only runs devices and the build commands you give it.
 
 | Item | Status |
 | --- | --- |
-| One command to start the emulator on the rig | Started by hand for now |
-| Pairing by six-digit comparison, the Rigs page | M1 (`lsim pin` stands in) |
-| Inspect tab, creating devices, tunnels, rig load | Shown as disabled or "not yet" in the dashboard |
+| Creating AVDs | By hand on the rig (`avdmanager`), as `_lsim` |
+| Installing an `.aab` | Needs bundletool, M2; `.apk` works today |
+| Pairing by six-digit comparison | M1 (`lsim pin` stands in) |
+| Inspect tab, tunnels | Shown as "not yet" in the dashboard |
 | Builds from `lsim.toml`, the Builds page | M2 |
 | iOS simulator streaming | M3 |
 | Safari | Not tested |
