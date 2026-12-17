@@ -6,10 +6,9 @@ simulator and build machine, driven live from a browser on the main Mac
 canvas (brief, architecture, wireframes) is at
 https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa.
 
-Status: **boilerplate in place, M0 next** (stream a headless Android emulator from the rig
-to a browser on the primary). Every workspace exists with an empty `src/index.ts`. The
-approved stack is installed: Zod 4 (protocol), React 19 + Zustand (viewer), Ink (CLI),
-Biome. The full stack table is in `docs/PLAN.md`.
+Status: **M0 in progress.** The emulator streams from the rig to Chrome and can be
+driven from it. What works and what doesn't yet is listed in `README.md` ("What works
+today"), which is that list's one home. The full stack table is in `docs/PLAN.md`.
 
 ## Machines
 
@@ -111,6 +110,7 @@ first public push.
 
 ```bash
 make setup    # bun install
+make install  # make setup, then put an lsim wrapper in ~/.local/bin that runs this checkout
 make check    # tsc --noEmit in every workspace, then biome check
 make format   # biome check --write (markdown is excluded: Biome breaks skill frontmatter)
 make test     # bun test
