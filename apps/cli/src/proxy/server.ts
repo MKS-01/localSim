@@ -45,6 +45,9 @@ function cookieValue(req: Request, name: string): string | null {
   return null;
 }
 
+/** The one path allowed a body over the 64 KiB limit. */
+const INSTALL_PATH = /^\/api\/devices\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\/install$/;
+
 const deny = (status: number, why: string) => new Response(why, { status });
 
 /**
@@ -63,6 +66,8 @@ export function createProxy(opts: ProxyOptions) {
   const server = Bun.serve<WsData>({
     hostname: "127.0.0.1",
     port: opts.port,
+    // Builds are the one large body, and only on the install path; forward() checks it.
+    maxRequestBodySize: LIMITS.installBytes,
     async fetch(req, srv) {
       const url = new URL(req.url);
       if (!hosts.has(req.headers.get("host") ?? "")) return deny(421, "wrong Host");
@@ -151,8 +156,12 @@ export function createProxy(opts: ProxyOptions) {
 
   async function forward(req: Request, url: URL): Promise<Response> {
     const length = Number(req.headers.get("content-length") ?? 0);
+    if (req.method === "POST" && INSTALL_PATH.test(url.pathname)) return upload(req, url, length);
     if (length > LIMITS.requestBodyBytes) return deny(413, "body too large");
-    const body = ["GET", "HEAD"].includes(req.method) ? undefined : await req.arrayBuffer();
+    const hasBody = !["GET", "HEAD"].includes(req.method);
+    // A body with no length could run to the server's 512 MiB cap before the check below.
+    if (hasBody && req.headers.get("transfer-encoding")) return deny(411, "length required");
+    const body = hasBody ? await req.arrayBuffer() : undefined;
     if (body && body.byteLength > LIMITS.requestBodyBytes) return deny(413, "body too large");
     const target = `${opts.rig.url}/v1/${url.pathname.slice("/api/".length)}${url.search}`;
     try {
@@ -166,6 +175,30 @@ export function createProxy(opts: ProxyOptions) {
       return new Response(res.body, {
         status: res.status,
         headers: { "content-type": res.headers.get("content-type") ?? "application/octet-stream" },
+      });
+    } catch {
+      return deny(502, "rig unreachable");
+    }
+  }
+
+  /** A build, streamed to the rig as it arrives: never held whole in memory here. */
+  async function upload(req: Request, url: URL, length: number): Promise<Response> {
+    if (!Number.isInteger(length) || length <= 0) return deny(411, "length required");
+    if (length > LIMITS.installBytes) return deny(413, "build too large");
+    const target = `${opts.rig.url}/v1/${url.pathname.slice("/api/".length)}`;
+    try {
+      const res = await fetch(target, {
+        method: "POST",
+        body: req.body,
+        headers: {
+          "content-type": "application/vnd.android.package-archive",
+          "content-length": String(length),
+        },
+        tls: opts.rig.tls,
+      });
+      return new Response(res.body, {
+        status: res.status,
+        headers: { "content-type": res.headers.get("content-type") ?? "application/json" },
       });
     } catch {
       return deny(502, "rig unreachable");

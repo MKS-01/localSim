@@ -1,13 +1,23 @@
+import { randomBytes } from "node:crypto";
+import { mkdirSync, rmSync } from "node:fs";
 import { isIP } from "node:net";
+import { cpus, freemem, loadavg, totalmem } from "node:os";
+import { join } from "node:path";
+import { type DeviceManager, looksLikeApk, type RawFrame } from "@localsim/devices";
 import {
+  type ActionReply,
+  type AuditRecord,
+  AvdName,
+  type DeviceList,
   encodeVideoFrame,
   type Hello,
   LIMITS,
   type LogLine,
   PROTOCOL_VERSION,
   parseControl,
+  type RigStatus,
 } from "@localsim/protocol";
-import { type Identity, mtlsServerOptions } from "@localsim/security";
+import { fingerprint, type Identity, mtlsServerOptions } from "@localsim/security";
 import type { EncodedFrame } from "@localsim/stream";
 import type { Server, ServerWebSocket } from "bun";
 import type { Audit } from "./audit/log.ts";
@@ -35,6 +45,33 @@ export interface DaemonOptions {
   actions?: DeviceActions;
   /** Where privileged actions are recorded. */
   audit?: Audit;
+  /**
+   * The rig's devices. With it, nothing is shown until a viewer selects a running device;
+   * without it, video/input/actions above are the one fixed source.
+   */
+  devices?: {
+    manager: DeviceManager;
+    /** Turns a device's raw pictures into the stream's H.264. */
+    encode(pictures: AsyncIterable<RawFrame>): AsyncIterable<EncodedFrame>;
+    /** A private folder (0700) for uploads while they install. */
+    uploads: string;
+  };
+  /** Names of pinnedPeers, by index (callsigns such as "primary"). */
+  peerNames?: readonly string[];
+  /** What the stream shows, for /v1/rig: "emulator", "test-pattern". */
+  source?: string;
+  /** Newest-first audit entries, for /v1/rig. */
+  recentAudit?: (n: number) => AuditRecord[];
+}
+
+/** What the stream shows now: a device's session, or a fixed source. */
+interface Live {
+  avd: string | null;
+  video?: AsyncIterable<EncodedFrame> | undefined;
+  logs?: AsyncIterable<LogLine> | undefined;
+  input?: DaemonOptions["input"];
+  actions?: DeviceActions | undefined;
+  close?: () => void;
 }
 
 export interface ActionResult {
@@ -44,6 +81,8 @@ export interface ActionResult {
 
 export interface DeviceActions {
   rotate(to: "portrait" | "landscape"): Promise<ActionResult>;
+  /** Foldables only. */
+  posture?(to: "closed" | "half" | "open"): Promise<ActionResult>;
   openUrl(url: string): Promise<ActionResult>;
   app(action: "launch" | "stop" | "clear" | "uninstall", pkg: string): Promise<ActionResult>;
 }
@@ -90,17 +129,205 @@ export function createDaemon(opts: DaemonOptions) {
     version: opts.version,
     rig: opts.rig,
   };
+  const started = Date.now();
   const viewers = new Set<ServerWebSocket<Viewer>>();
   // The frames since the last key frame. Screen-change sources (the emulator) send nothing
   // while the picture is still, so a new viewer is caught up from this instead of waiting.
   let gop: Uint8Array[] = [];
+  // Logs: a bounded history for new viewers, and a 100 ms flush to everyone connected.
+  let history: LogLine[] = [];
+  let pending: LogLine[] = [];
+  let live: Live = { avd: null };
+  // Each attach bumps this; loops of an older session see the change and stop.
+  let generation = 0;
+
+  const json = (body: unknown, status = 200) => Response.json(body, { status });
+  const reply = (r: ActionReply, status?: number) =>
+    json({ ok: r.ok, text: r.text.slice(0, 500) }, status ?? (r.ok ? 200 : 409));
+
+  function broadcastDevice() {
+    if (!opts.devices) return;
+    const text = JSON.stringify({ type: "device", avd: live.avd });
+    for (const ws of viewers) ws.send(text);
+  }
+
+  /** Shows a new source on the stream; the old one's loops end at their next item. */
+  function attach(next: Live) {
+    live.close?.();
+    generation++;
+    const mine = generation;
+    live = next;
+    gop = [];
+    history = [];
+    pending = [];
+    for (const ws of viewers) ws.data.needKey = true;
+    broadcastDevice();
+
+    const video = next.video;
+    if (video) {
+      void (async () => {
+        for await (const f of video) {
+          if (mine !== generation) break;
+          const bytes = encodeVideoFrame({
+            key: f.key,
+            captureUs: Date.now() * 1000,
+            data: f.annexb,
+          });
+          if (f.key) gop = [bytes];
+          else if (gop.length > 0) gop.push(bytes);
+          for (const ws of viewers) sendFrame(ws, f.key, bytes);
+        }
+      })().catch((e) => {
+        const why = (e as Error).message;
+        console.error(`lsimd: video source stopped: ${why}`);
+        // Say so on the page too: a stream that just goes quiet looks like a hang.
+        if (mine !== generation) return;
+        const text = `The rig stopped sending video${next.avd ? ` for ${next.avd}` : ""}: ${why}`;
+        for (const ws of viewers) {
+          ws.send(JSON.stringify({ type: "notice", level: "error", text: text.slice(0, 500) }));
+        }
+      });
+    }
+    const logs = next.logs;
+    if (logs) {
+      void (async () => {
+        for await (const line of logs) {
+          if (mine !== generation) break;
+          history.push(line);
+          if (history.length > LOG_HISTORY) history.splice(0, history.length - LOG_HISTORY);
+          pending.push(line);
+        }
+      })().catch((e) => console.error(`lsimd: log source stopped: ${(e as Error).message}`));
+    }
+  }
+
+  async function deviceAction(req: Request & { params: { avd: string; action: string } }) {
+    const mgr = opts.devices?.manager;
+    if (!mgr) return json({ ok: false, text: "This rig has no device manager." }, 404);
+    const { avd, action } = req.params;
+    if (!AvdName.safeParse(avd).success) return json({ ok: false, text: "bad device name" }, 400);
+    const devices = await mgr.list();
+    const device = devices.find((d) => d.avd === avd);
+    if (!device) return json({ ok: false, text: `No device named ${avd} on this rig.` }, 404);
+
+    if (action === "boot") {
+      const r = await mgr.boot(avd);
+      opts.audit?.({ action: "device.boot", target: avd, ok: r.ok });
+      return reply(r);
+    }
+    if (action === "stop") {
+      if (live.avd === avd) attach({ avd: null });
+      const r = await mgr.stop(avd);
+      opts.audit?.({ action: "device.stop", target: avd, ok: r.ok });
+      return reply(r);
+    }
+    if (action === "select") {
+      if (live.avd === avd) return reply({ ok: true, text: `Showing ${device.name}.` });
+      const session = await mgr.open(avd).catch(() => null);
+      if (!session) return reply({ ok: false, text: `${device.name} is not running.` });
+      attach({
+        avd,
+        video: opts.devices?.encode(session.pictures),
+        logs: session.logs,
+        input: session.input,
+        actions: session.actions,
+        close: session.close,
+      });
+      return reply({ ok: true, text: `Showing ${device.name}.` });
+    }
+    if (action === "install") return install(req, avd, device.name, device.state);
+    return json({ ok: false, text: "unknown action" }, 404);
+  }
+
+  async function install(req: Request, avd: string, name: string, state: string) {
+    const mgr = opts.devices?.manager;
+    const uploads = opts.devices?.uploads;
+    if (!mgr || !uploads) return json({ ok: false, text: "no device manager" }, 404);
+    const declared = Number(req.headers.get("content-length") ?? Number.NaN);
+    if (!Number.isInteger(declared) || declared <= 0) {
+      return json({ ok: false, text: "Content-Length is required." }, 411);
+    }
+    if (declared > LIMITS.installBytes) return json({ ok: false, text: "Build too large." }, 413);
+    if (state !== "running") return reply({ ok: false, text: `${name} is not running.` });
+    if (!req.body) return json({ ok: false, text: "empty body" }, 400);
+
+    mkdirSync(uploads, { recursive: true, mode: 0o700 });
+    const path = join(uploads, `${randomBytes(12).toString("hex")}.apk`);
+    const audit = (ok: boolean) =>
+      opts.audit?.({ action: "install", target: `${avd} (${mb(declared)})`, ok });
+    try {
+      // Streamed to a private file and counted as it comes: never held whole in memory.
+      const file = Bun.file(path).writer();
+      let size = 0;
+      let head: Uint8Array | null = null;
+      for await (const chunk of req.body) {
+        size += chunk.byteLength;
+        if (size > declared || size > LIMITS.installBytes) {
+          file.end();
+          audit(false);
+          return json({ ok: false, text: "Build larger than declared." }, 413);
+        }
+        if (!head) head = chunk.subarray(0, 4);
+        file.write(chunk);
+      }
+      await file.end();
+      if (!head || !looksLikeApk(head)) {
+        audit(false);
+        return json({ ok: false, text: "That file is not an APK." }, 415);
+      }
+      const r = await mgr.install(avd, path);
+      audit(r.ok);
+      return reply(r.ok ? { ok: true, text: `Installed on ${name}.` } : r);
+    } finally {
+      rmSync(path, { force: true });
+    }
+  }
+
+  async function rigStatus(): Promise<RigStatus> {
+    const names = opts.peerNames ?? [];
+    const peers = await Promise.all(
+      opts.pinnedPeers.map(async (cert, i) => ({
+        name: /^[a-z][a-z0-9-]{0,31}$/.test(names[i] ?? "")
+          ? (names[i] as string)
+          : `peer-${i + 1}`,
+        key: await fingerprint(cert),
+      })),
+    );
+    const total = totalmem();
+    return {
+      rig: opts.rig,
+      version: opts.version,
+      key: await fingerprint(opts.identity.cert),
+      uptimeS: Math.floor((Date.now() - started) / 1000),
+      source: (opts.source ?? "none").slice(0, 32),
+      cpu: Math.min(1, Math.max(0, (loadavg()[0] ?? 0) / Math.max(1, cpus().length))),
+      memUsedBytes: total - freemem(),
+      memTotalBytes: total,
+      peers: peers.slice(0, 32),
+      activity: (opts.recentAudit?.(20) ?? []).slice(0, 50),
+    };
+  }
 
   const server = Bun.serve<Viewer>({
     hostname: opts.bind,
     port: opts.port,
     tls: mtlsServerOptions(opts.identity, opts.pinnedPeers),
+    // Builds are the one large body; every handler checks its own limit.
+    maxRequestBodySize: LIMITS.installBytes,
     routes: {
       "/v1/hello": { GET: () => Response.json(hello) },
+      "/v1/rig": { GET: async () => json(await rigStatus()) },
+      "/v1/devices": {
+        GET: async () => {
+          const devices = (await opts.devices?.manager.list()) ?? [];
+          // A device that stopped under us is no longer shown.
+          if (live.avd && !devices.some((d) => d.avd === live.avd && d.state === "running")) {
+            attach({ avd: null });
+          }
+          return json({ devices, active: live.avd } satisfies DeviceList);
+        },
+      },
+      "/v1/devices/:avd/:action": { POST: deviceAction },
       "/v1/stream": (req: Request, srv: Server<Viewer>) =>
         srv.upgrade(req, { data: { needKey: true } })
           ? undefined
@@ -111,6 +338,7 @@ export function createDaemon(opts: DaemonOptions) {
       maxPayloadLength: LIMITS.controlMessageBytes,
       open(ws) {
         viewers.add(ws);
+        if (opts.devices) ws.send(JSON.stringify({ type: "device", avd: live.avd }));
         for (const [i, bytes] of gop.entries()) sendFrame(ws, i === 0, bytes);
         for (const text of logBatches(history)) ws.send(text);
       },
@@ -126,75 +354,77 @@ export function createDaemon(opts: DaemonOptions) {
         }
         const m = msg.value;
         if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", id: m.id }));
-        else if (m.type === "touch") opts.input?.touch(m.id, m.x, m.y, m.down);
-        else if (m.type === "key") opts.input?.key(m.key);
-        else if (m.type === "rotate" || m.type === "openUrl" || m.type === "app") {
+        else if (m.type === "touch") live.input?.touch(m.id, m.x, m.y, m.down);
+        else if (m.type === "key") live.input?.key(m.key);
+        else if (
+          m.type === "rotate" ||
+          m.type === "posture" ||
+          m.type === "openUrl" ||
+          m.type === "app"
+        ) {
           const notice = (level: "info" | "error", text: string) =>
             ws.send(JSON.stringify({ type: "notice", level, text: text.slice(0, 500) }));
-          const actions = opts.actions;
+          const actions = live.actions;
           if (!actions) {
-            notice("error", "This rig's source has no device actions.");
+            notice(
+              "error",
+              opts.devices
+                ? "Open a running device first."
+                : "This rig's source has no device actions.",
+            );
             return;
           }
+          const fold = actions.posture?.bind(actions);
           const [action, target, run] =
             m.type === "rotate"
               ? ["rotate", m.to, () => actions.rotate(m.to)]
-              : m.type === "openUrl"
-                ? ["openUrl", m.url, () => actions.openUrl(m.url)]
-                : [`app.${m.action}`, m.package, () => actions.app(m.action, m.package)];
+              : m.type === "posture"
+                ? [
+                    "posture",
+                    m.to,
+                    async (): Promise<ActionResult> =>
+                      fold ? fold(m.to) : { ok: false, text: "This device does not fold." },
+                  ]
+                : m.type === "openUrl"
+                  ? ["openUrl", m.url, () => actions.openUrl(m.url)]
+                  : [`app.${m.action}`, m.package, () => actions.app(m.action, m.package)];
           run()
             .catch((e: unknown): ActionResult => ({ ok: false, text: (e as Error).message }))
             .then((r) => {
               opts.audit?.({ action, target, ok: r.ok });
               notice(r.ok ? "info" : "error", r.text);
             });
-        } else if (m.type === "log" || m.type === "notice") {
+        } else if (m.type === "log" || m.type === "notice" || m.type === "device") {
           ws.close(1008, `${m.type} is rig -> primary only`);
         }
       },
     },
   });
 
-  if (opts.video) {
-    const video = opts.video;
-    void (async () => {
-      for await (const f of video) {
-        const bytes = encodeVideoFrame({
-          key: f.key,
-          captureUs: Date.now() * 1000,
-          data: f.annexb,
-        });
-        if (f.key) gop = [bytes];
-        else if (gop.length > 0) gop.push(bytes);
-        for (const ws of viewers) sendFrame(ws, f.key, bytes);
-      }
-    })().catch((e) => console.error(`lsimd: video source stopped: ${(e as Error).message}`));
+  // A fixed source (the test pattern, tests) is shown from the start.
+  if (opts.video || opts.logs || opts.input || opts.actions) {
+    attach({
+      avd: null,
+      video: opts.video,
+      logs: opts.logs,
+      input: opts.input,
+      actions: opts.actions,
+    });
   }
 
-  // Logs: a bounded history for new viewers, and a 100 ms flush to everyone connected.
-  const history: LogLine[] = [];
-  let pending: LogLine[] = [];
-  if (opts.logs) {
-    const logs = opts.logs;
-    void (async () => {
-      for await (const line of logs) {
-        history.push(line);
-        if (history.length > LOG_HISTORY) history.splice(0, history.length - LOG_HISTORY);
-        pending.push(line);
-      }
-    })().catch((e) => console.error(`lsimd: log source stopped: ${(e as Error).message}`));
-    const flush = setInterval(() => {
-      if (pending.length === 0) return;
-      const batch = pending;
-      pending = [];
-      if (viewers.size === 0) return;
-      for (const text of logBatches(batch)) for (const ws of viewers) ws.send(text);
-    }, 100);
-    flush.unref(); // never what keeps the process alive
-  }
+  const flush = setInterval(() => {
+    if (pending.length === 0) return;
+    const batch = pending;
+    pending = [];
+    if (viewers.size === 0) return;
+    for (const text of logBatches(batch)) for (const ws of viewers) ws.send(text);
+  }, 100);
+  flush.unref(); // never what keeps the process alive
 
   return server;
 }
+
+const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 export const LOG_HISTORY = 500;
 // Headroom under the control limit for the envelope and JSON escaping.

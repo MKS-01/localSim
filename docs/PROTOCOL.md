@@ -12,7 +12,8 @@ The contract between the `lsim` proxy (primary) and `lsimd` (rig). Source of tru
   Pairing (M1) exchanges them; until then the spike pins them by hand.
 - The browser never connects to `lsimd`. It talks to the `lsim` proxy on `127.0.0.1`,
   which holds the keys and forwards `/api/<path>` to `lsimd`'s `/v1/<path>` and
-  `/ws/stream` to `/v1/stream`.
+  `/ws/stream` to `/v1/stream`. Request bodies are capped at 64 KiB, except a build on
+  `/api/devices/:avd/install`, which is streamed through, never buffered.
 
 ## Limits
 
@@ -21,6 +22,7 @@ The contract between the `lsim` proxy (primary) and `lsimd` (rig). Source of tru
 | JSON control message, either direction | 65,536 |
 | HTTP request body the proxy forwards | 65,536 |
 | Binary video frame (header + one access unit) | 2,097,152 |
+| Build upload, `POST /v1/devices/:avd/install` only | 536,870,912 |
 
 A message over a limit is refused before it is parsed.
 
@@ -34,6 +36,45 @@ A message over a limit is refused before it is parsed.
 
 `rig` is a callsign (`^[a-z][a-z0-9-]{0,31}$`), never the hostname. Unknown keys are
 refused.
+
+### `GET /v1/devices`
+
+```json
+{
+  "devices": [
+    { "avd": "Pixel_8", "name": "Pixel 8", "platform": "android",
+      "api": 36, "abi": "arm64-v8a", "state": "off" }
+  ],
+  "active": null
+}
+```
+
+The rig's Android virtual devices. `avd` matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`;
+`state` is `off`, `booting`, `running` or `stopping`. Nothing boots on its own: every
+device is `off` until a `boot`. `active` is the device `/v1/stream` shows, or `null`.
+A foldable also carries `postures`: the ones its hinge sensor defines, from `closed`,
+`half` and `open`. The field is absent on a device that does not fold.
+
+### `POST /v1/devices/:avd/<action>`
+
+No body, except `install`. Every answer is `{ "ok": boolean, "text": string ≤ 500 }`.
+
+| Action | Does | Audited |
+|---|---|---|
+| `boot` | Starts the emulator headless, as `_lsim`; answers at once, `state` shows `booting` until Android has booted | `device.boot` |
+| `stop` | Stops it; if it was on the stream, the stream shows nothing | `device.stop` |
+| `select` | Shows a running device on `/v1/stream`; viewers get a `device` message and a key frame | no |
+| `install` | Body: one APK, `Content-Length` required, at most 512 MiB, streamed to a private file, checked for the zip signature, installed with `adb install -r -t`, then deleted | `install` |
+
+Refusals: an unknown AVD → `404`; a device in the wrong state → `409`; `install` without
+`Content-Length` → `411`, over the limit → `413`, not a zip → `415`.
+
+### `GET /v1/rig`
+
+The rig's callsign, `version`, key fingerprint (`key`, SHA-256 as colon-separated hex),
+`uptimeS`, `source`, `cpu` (0–1, the 1-minute load average over all cores),
+`memUsedBytes`, `memTotalBytes`, `peers` (`{ name, key }`: callsign and fingerprint
+only), and `activity`: up to 50 audit entries `{ t, action, target, ok }`, newest first.
 
 ## WebSocket `/v1/stream`
 
@@ -64,9 +105,11 @@ Text messages are JSON control messages. Binary messages are video frames, rig �
 | `touch` | primary → rig | `id`: finger 0–9; `x`, `y`: position as a fraction of the screen, 0–1; `down`: `true` while pressed, `false` on release |
 | `key` | primary → rig | `key`: a web key name (`"a"`, `"Enter"`, `"GoBack"`, `"GoHome"`, `"AppSwitch"`), 1–24 printable ASCII characters |
 | `rotate` | primary → rig | `to`: `"portrait"` or `"landscape"` |
+| `posture` | primary → rig | `to`: `"closed"`, `"half"` or `"open"`. Foldables only; any other device answers with an error `notice`. Audited |
 | `openUrl` | primary → rig | `url`: up to 2000 characters, a scheme then no whitespace, quotes, backslashes or backticks |
 | `app` | primary → rig | `action`: `launch`, `stop`, `clear` or `uninstall`; `package`: an Android application id (dot-separated identifiers, ≤ 128 chars) |
-| `notice` | rig → primary | `level`: `info` or `error`; `text`: ≤ 500 characters. The answer to one `rotate`, `openUrl` or `app`, sent to the viewer that asked |
+| `notice` | rig → primary | `level`: `info` or `error`; `text`: ≤ 500 characters. The answer to one `rotate`, `posture`, `openUrl` or `app`, sent to the viewer that asked; also sent to every viewer when the video source stops |
+| `device` | rig → primary | `avd`: the device the stream now shows, or `null`. Sent on connect (when the rig serves devices) and on every change |
 | `log` | rig → primary | `lines`: up to 200 of `{ t, level, tag, pid, msg }`: `t` ms since the epoch (device clock), `level` one of `V D I W E F`, `tag` ≤ 64 chars, `msg` ≤ 1000 chars (the rig cuts longer ones) |
 
 Touch coordinates are fractions so the viewer needs no device size; `lsimd` scales them
@@ -77,9 +120,9 @@ before they are single-quoted into the device's shell. `app` and `openUrl` are w
 the rig's audit log (time, action, target, result).
 
 `lsimd` sends `log` batches every 100 ms and replays its last 500 lines to a viewer that
-connects. When the device rotates, the picture changes shape and the stream restarts at
-the new size with a key frame. A viewer that sends `log` or `notice` is closed with
-`1008`.
+connects. When the device rotates or folds, the picture changes shape and the stream restarts at
+the new size with a key frame. A viewer that sends `log`, `notice` or `device` is
+closed with `1008`.
 
 An unknown `type`, an extra key, non-JSON or an oversized message closes the socket with
 code `1008` (policy violation). The proxy applies the same check before forwarding, so

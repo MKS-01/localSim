@@ -95,6 +95,16 @@ test("a rig without device actions refuses them with a notice", async () => {
   ws.send(JSON.stringify({ type: "rotate", to: "landscape" }));
   expect((await n).level).toBe("error");
   ws.close();
+  // A device that does not fold refuses a posture the same way.
+  const ws2 = await open(withActions.port);
+  const fold = nextNotice(ws2);
+  ws2.send(JSON.stringify({ type: "posture", to: "closed" }));
+  expect(await fold).toEqual({
+    type: "notice",
+    level: "error",
+    text: "This device does not fold.",
+  } as never);
+  ws2.close();
 });
 
 test("a viewer may not send rig-only messages", async () => {
@@ -102,6 +112,10 @@ test("a viewer may not send rig-only messages", async () => {
   const closed = new Promise<number>((r) => (ws.onclose = (e) => r(e.code)));
   ws.send(JSON.stringify({ type: "notice", level: "info", text: "spoof" }));
   expect(await closed).toBe(1008);
+  const ws2 = await open(withActions.port);
+  const closed2 = new Promise<number>((r) => (ws2.onclose = (e) => r(e.code)));
+  ws2.send(JSON.stringify({ type: "device", avd: null }));
+  expect(await closed2).toBe(1008);
 });
 
 test("a URL that could escape the device shell never reaches the device", async () => {

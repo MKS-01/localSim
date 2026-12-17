@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { decodeVideoFrame, encodeVideoFrame } from "@localsim/protocol";
+import { decodeVideoFrame, encodeVideoFrame, LIMITS } from "@localsim/protocol";
 import { mtlsClientOptions, mtlsServerOptions } from "@localsim/security";
 import { testIdentities } from "@localsim/security/testing";
 import { createProxy } from "../src/proxy/server.ts";
@@ -23,6 +23,8 @@ beforeAll(async () => {
     tls: mtlsServerOptions(rigId, [alpha.cert]),
     routes: {
       "/v1/hello": () => Response.json({ rig: "rig-alpha" }),
+      "/v1/devices/:avd/install": async (req) =>
+        Response.json({ bytes: (await req.arrayBuffer()).byteLength }),
       "/v1/stream": (req, srv) =>
         srv.upgrade(req, { data: undefined }) ? undefined : new Response(),
     },
@@ -157,13 +159,34 @@ describe("forwarding to the rig", () => {
     expect(await res.json()).toEqual({ rig: "rig-alpha" });
   });
 
-  test("refuses an oversized body", async () => {
-    const res = await fetch(`${base}/api/x`, {
-      method: "POST",
-      headers: { cookie, origin, "content-type": "application/json" },
-      body: "x".repeat(70 * 1024),
+  test("refuses an oversized body, except a build on the install path", async () => {
+    const post = (path: string) =>
+      fetch(`${base}${path}`, {
+        method: "POST",
+        headers: { cookie, origin, "content-type": "application/json" },
+        body: "x".repeat(70 * 1024),
+      });
+    expect((await post("/api/x")).status).toBe(413);
+    expect((await post("/api/devices/x/boot")).status).toBe(413);
+    const build = await post("/api/devices/Pixel_8/install");
+    expect(await build.json()).toEqual({ bytes: 70 * 1024 });
+    // fetch rewrites Content-Length, so the over-limit claim goes over a raw socket.
+    const sock = await Bun.connect({
+      hostname: "127.0.0.1",
+      port: Number(new URL(base).port),
+      socket: {
+        data(_s, d) {
+          reply += d;
+        },
+      },
     });
-    expect(res.status).toBe(413);
+    let reply = "";
+    sock.write(
+      `POST /api/devices/Pixel_8/install HTTP/1.1\r\nHost: ${host}\r\nOrigin: ${origin}\r\nCookie: ${cookie}\r\nContent-Length: ${LIMITS.installBytes + 1}\r\n\r\nPK`,
+    );
+    await Bun.sleep(100);
+    expect(reply).toMatch(/^HTTP\/1\.1 413/);
+    sock.end();
   });
 });
 

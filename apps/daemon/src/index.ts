@@ -4,15 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import {
-  adbRun,
-  appArgs,
-  emulatorFrames,
-  emulatorInput,
-  logcatLines,
-  openUrlArgs,
-  runningEmulators,
-} from "@localsim/devices";
+import { androidDevices, type RawFrame } from "@localsim/devices";
 import {
   encoderArgs,
   encodeSized,
@@ -21,8 +13,8 @@ import {
   repeatWhenIdle,
   testPatternInput,
 } from "@localsim/stream";
-import { fileAudit } from "./audit/log.ts";
-import { createDaemon, type DeviceActions } from "./server.ts";
+import { fileAudit, recentAudit } from "./audit/log.ts";
+import { createDaemon } from "./server.ts";
 
 const { values } = parseArgs({
   options: {
@@ -33,7 +25,6 @@ const { values } = parseArgs({
     source: { type: "string", default: "test-pattern" },
     ffmpeg: { type: "string", default: "/opt/homebrew/bin/ffmpeg" },
     sdk: { type: "string", default: "/opt/homebrew/share/android-commandlinetools" },
-    "grpc-port": { type: "string", default: "8554" },
   },
 });
 
@@ -43,92 +34,30 @@ if (!values.bind) {
 }
 
 const peersDir = join(values.home, "peers");
-const pinnedPeers = readdirSync(peersDir)
-  .filter((f) => f.endsWith(".crt"))
-  .map((f) => readFileSync(join(peersDir, f), "utf8"));
+const peerFiles = readdirSync(peersDir).filter((f) => f.endsWith(".crt"));
+const pinnedPeers = peerFiles.map((f) => readFileSync(join(peersDir, f), "utf8"));
 
 // The emulator renders 1080x2400; fitting it in a 1600 box keeps the shape (720x1600, or
 // 1600x720 turned) at under half the pixels.
 const EMU_BOX = 1600;
-const SERIAL = "emulator-5554";
 
-const protoPath = join(values.sdk, "emulator/lib/emulator_controller.proto");
+/** Raw device pictures to H.264, at a 10 fps floor while idle (flushes the encoder). */
+const encode = (pictures: AsyncIterable<RawFrame>) =>
+  encodeSized(repeatWhenIdle(pictures, 100), (w, h, raw) =>
+    ffmpegFrames(encoderArgs(rawRgbInput(w, h)), values.ffmpeg, raw),
+  );
 
-// The per-boot token from the emulator's discovery file; never logged.
-function findEmulator() {
-  const emu = runningEmulators(homedir()).find((e) => e.grpcPort === Number(values["grpc-port"]));
-  if (!emu) throw new Error(`no running emulator with gRPC on port ${values["grpc-port"]}`);
-  return emu;
-}
-
-const input =
+// "emulator" means the rig's AVDs, none running until a viewer boots one.
+const devices =
   values.source === "emulator"
-    ? await emulatorInput({
-        protoPath,
-        port: findEmulator().grpcPort,
-        token: findEmulator().grpcToken,
-      })
+    ? {
+        manager: androidDevices({ home: homedir(), sdk: values.sdk, box: EMU_BOX }),
+        encode,
+        uploads: join(values.home, "uploads"),
+      }
     : undefined;
 
-async function* emulatorPictures() {
-  const emu = findEmulator();
-  for await (const f of emulatorFrames({
-    protoPath,
-    port: emu.grpcPort,
-    token: emu.grpcToken,
-    box: EMU_BOX,
-  })) {
-    input?.setLandscape(f.width > f.height); // touches follow the picture's shape
-    yield f;
-  }
-}
-
-const video =
-  values.source === "test-pattern"
-    ? ffmpegFrames(encoderArgs(testPatternInput()), values.ffmpeg)
-    : values.source === "emulator"
-      ? encodeSized(
-          // 10 fps floor while idle: flushes the encoder and keeps key frames coming.
-          repeatWhenIdle(emulatorPictures(), 100),
-          (w, h, pictures) => ffmpegFrames(encoderArgs(rawRgbInput(w, h)), values.ffmpeg, pictures),
-        )
-      : undefined;
-
-const adb = join(values.sdk, "platform-tools/adb");
-const done = (text: string) => ({ ok: true, text });
-const actions: DeviceActions | undefined = input
-  ? {
-      async rotate(to) {
-        await input.rotate(to);
-        return done(`Rotated to ${to}.`);
-      },
-      async openUrl(url) {
-        const args = openUrlArgs(url);
-        if (!args) return { ok: false, text: "That URL is not allowed." };
-        const r = await adbRun(adb, SERIAL, args);
-        return r.ok ? done(`Opened ${url}`) : r;
-      },
-      async app(action, pkg) {
-        const args = appArgs(action, pkg);
-        if (!args) return { ok: false, text: "That package name is not allowed." };
-        const r = await adbRun(adb, SERIAL, args);
-        const verb = {
-          launch: "Launched",
-          stop: "Stopped",
-          clear: "Cleared data for",
-          uninstall: "Uninstalled",
-        };
-        if (r.ok) return done(`${verb[action]} ${pkg}.`);
-        // monkey and pm print internals when the app is missing; say it plainly instead.
-        const missing =
-          /No activities found|Unknown package|not installed|DELETE_FAILED_INTERNAL|LAUNCHER/i;
-        return missing.test(r.text)
-          ? { ok: false, text: `${pkg} is not installed on this device.` }
-          : r;
-      },
-    }
-  : undefined;
-
+const auditPath = join(values.home, "audit.log");
 const server = createDaemon({
   bind: values.bind,
   port: Number(values.port),
@@ -137,13 +66,16 @@ const server = createDaemon({
     cert: readFileSync(join(values.home, "identity.crt"), "utf8"),
   },
   pinnedPeers,
+  peerNames: peerFiles.map((f) => f.slice(0, -".crt".length)),
   rig: values.rig,
   version: "0.0.0-m0",
-  ...(video ? { video } : {}),
-  ...(input ? { input } : {}),
-  ...(actions ? { actions } : {}),
-  audit: fileAudit(join(values.home, "audit.log")),
-  ...(values.source === "emulator" ? { logs: logcatLines(adb, SERIAL) } : {}),
+  source: values.source,
+  ...(values.source === "test-pattern"
+    ? { video: ffmpegFrames(encoderArgs(testPatternInput()), values.ffmpeg) }
+    : {}),
+  ...(devices ? { devices } : {}),
+  audit: fileAudit(auditPath),
+  recentAudit: (n) => recentAudit(auditPath, n),
 });
 
 // Callsign and counts only: no usernames, hostnames or paths in logs.

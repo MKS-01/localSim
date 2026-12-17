@@ -15,6 +15,8 @@ export const LIMITS = {
   logMessageChars: 1000,
   logLinesPerMessage: 200,
   urlChars: 2000,
+  /** Largest build upload (POST /v1/devices/:avd/install), streamed, never buffered. */
+  installBytes: 512 * 1024 * 1024,
 } as const;
 
 /** GET /v1/hello: who the daemon is. Machines are named by callsign, never hostname. */
@@ -25,6 +27,73 @@ export const Hello = z.strictObject({
   rig: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
 });
 export type Hello = z.infer<typeof Hello>;
+
+/** An Android virtual device's name: what `emulator -avd` takes. */
+export const AvdName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
+
+/** One device the rig can run. Nothing boots on its own: every device starts off. */
+/** A foldable's physical shape, as the emulator's posture sensor names them. */
+export const Posture = z.enum(["closed", "half", "open"]);
+export type Posture = z.infer<typeof Posture>;
+
+export const Device = z.strictObject({
+  avd: AvdName,
+  /** Display name, e.g. "Pixel 8". */
+  name: z.string().max(64),
+  platform: z.literal("android"),
+  /** API level from the system image, when known. */
+  api: z.number().int().positive().nullable(),
+  abi: z.string().max(32).nullable(),
+  state: z.enum(["off", "booting", "running", "stopping"]),
+  /** The postures a foldable supports; absent on a device that does not fold. */
+  postures: z.array(Posture).max(3).optional(),
+});
+export type Device = z.infer<typeof Device>;
+
+/** GET /v1/devices: the rig's devices, and which one the stream shows. */
+export const DeviceList = z.strictObject({
+  devices: z.array(Device).max(64),
+  /** The device on /v1/stream, or null when nothing is shown. */
+  active: AvdName.nullable(),
+});
+export type DeviceList = z.infer<typeof DeviceList>;
+
+/** The answer to boot, stop, select and install. */
+export const ActionReply = z.strictObject({
+  ok: z.boolean(),
+  text: z.string().max(500),
+});
+export type ActionReply = z.infer<typeof ActionReply>;
+
+/** A machine, by callsign and key fingerprint only. */
+const Fingerprint = z.string().regex(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+const Callsign = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+
+/** One audit-log entry as the rig reports it: no users, hosts or paths. */
+export const AuditRecord = z.strictObject({
+  t: z.string().max(32),
+  action: z.string().max(32),
+  target: z.string().max(200),
+  ok: z.boolean(),
+});
+export type AuditRecord = z.infer<typeof AuditRecord>;
+
+/** GET /v1/rig: the rig's identity, health and recent activity. */
+export const RigStatus = z.strictObject({
+  rig: Callsign,
+  version: z.string().max(32),
+  key: Fingerprint,
+  uptimeS: z.number().int().nonnegative(),
+  source: z.string().max(32),
+  /** CPU busy as a fraction (0..1) of all cores, from the 1-minute load average. */
+  cpu: z.number().min(0).max(1),
+  memUsedBytes: z.number().int().nonnegative(),
+  memTotalBytes: z.number().int().nonnegative(),
+  peers: z.array(z.strictObject({ name: Callsign, key: Fingerprint })).max(32),
+  /** Newest first. */
+  activity: z.array(AuditRecord).max(50),
+});
+export type RigStatus = z.infer<typeof RigStatus>;
 
 const Ping = z.strictObject({ type: z.literal("ping"), id: z.number().int().nonnegative() });
 const Pong = z.strictObject({ type: z.literal("pong"), id: z.number().int().nonnegative() });
@@ -61,6 +130,11 @@ const Rotate = z.strictObject({
   type: z.literal("rotate"),
   to: z.enum(["portrait", "landscape"]),
 });
+/** Fold or unfold a foldable device. */
+const SetPosture = z.strictObject({
+  type: z.literal("posture"),
+  to: Posture,
+});
 /**
  * Open a link on the device (a VIEW intent). It reaches a device shell, so: a scheme,
  * then no whitespace, quotes, backslashes or backticks.
@@ -89,6 +163,11 @@ const Notice = z.strictObject({
   level: z.enum(["info", "error"]),
   text: z.string().max(500),
 });
+/** Which device the stream now shows, rig -> primary; null when it shows none. */
+const ActiveDevice = z.strictObject({
+  type: z.literal("device"),
+  avd: AvdName.nullable(),
+});
 export type TouchInput = z.infer<typeof Touch>;
 export type KeyInput = z.infer<typeof Key>;
 
@@ -100,9 +179,11 @@ export const ControlMessage = z.discriminatedUnion("type", [
   Key,
   Log,
   Rotate,
+  SetPosture,
   OpenUrl,
   AppAction,
   Notice,
+  ActiveDevice,
 ]);
 export type ControlMessage = z.infer<typeof ControlMessage>;
 

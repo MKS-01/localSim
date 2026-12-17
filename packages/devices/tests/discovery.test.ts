@@ -8,6 +8,7 @@ describe("emulator discovery file", () => {
       avd: "lsim-pixel",
       grpcPort: 8554,
       grpcToken: "abc=def",
+      consolePort: null,
     });
   });
 

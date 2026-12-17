@@ -7,7 +7,20 @@ export interface RawFrame {
   height: number;
   rgb: Uint8Array;
   timestampUs: number;
+  /** Set while a foldable is folded: where the shown screen sits on the full panel. */
+  fold?: FoldRegion;
 }
+
+/** The folded screen's place on the unfolded panel, in device pixels. */
+export interface FoldRegion {
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+}
+
+// A frame is raw RGB: a near-square foldable in the box is ~7.4 MB, past gRPC's 4 MB default.
+export const MAX_FRAME_MESSAGE_BYTES = 32 * 1024 * 1024;
 
 export interface EmulatorGrpc {
   /** The emulator's own emulator_controller.proto, from the SDK it ships with. */
@@ -21,7 +34,11 @@ export interface EmulatorGrpc {
 }
 
 interface ImageMessage {
-  format?: { width?: number; height?: number };
+  format?: {
+    width?: number;
+    height?: number;
+    foldedDisplay?: { width?: number; height?: number; xOffset?: number; yOffset?: number };
+  };
   image?: Uint8Array;
   timestampUs?: string | number;
 }
@@ -38,6 +55,7 @@ export async function* emulatorFrames(o: EmulatorGrpc): AsyncGenerator<RawFrame>
   const client = new pkg.android.emulation.control.EmulatorController(
     `127.0.0.1:${o.port}`,
     grpc.credentials.createInsecure(), // loopback only; auth is the token below
+    { "grpc.max_receive_message_length": MAX_FRAME_MESSAGE_BYTES },
   );
   const meta = new grpc.Metadata();
   meta.set("authorization", `Bearer ${o.token}`);
@@ -52,7 +70,18 @@ export async function* emulatorFrames(o: EmulatorGrpc): AsyncGenerator<RawFrame>
       const rgb = msg.image;
       // Size follows the orientation; only a frame whose bytes don't match it is skipped.
       if (!rgb || width === 0 || height === 0 || rgb.length !== width * height * 3) continue;
-      yield { width, height, rgb, timestampUs: Number(msg.timestampUs ?? 0) };
+      const f = msg.format?.foldedDisplay;
+      const fold =
+        f?.width && f.height
+          ? { width: f.width, height: f.height, x: f.xOffset ?? 0, y: f.yOffset ?? 0 }
+          : undefined;
+      yield {
+        width,
+        height,
+        rgb,
+        timestampUs: Number(msg.timestampUs ?? 0),
+        ...(fold ? { fold } : {}),
+      };
     }
   } finally {
     call.cancel();
