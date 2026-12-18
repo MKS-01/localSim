@@ -1,15 +1,16 @@
 import type { HostMemory, MemoryPressure } from "@localsim/protocol";
 import type { CSSProperties } from "react";
+import { StatusIcon, type StatusKind } from "./art.tsx";
 import s from "./memory.module.css";
 
 const gb = (b: number) => (b / 1024 ** 3).toFixed(1);
 const used = (m: HostMemory) => m.appBytes + m.wiredBytes + m.compressedBytes;
 
 /** Glyph and word with every colour: pressure is never told by colour alone. */
-const PRESSURE: Record<MemoryPressure, { glyph: string; word: string }> = {
-  normal: { glyph: "✓", word: "normal" },
-  warn: { glyph: "!", word: "high" },
-  critical: { glyph: "✕", word: "critical" },
+const PRESSURE: Record<MemoryPressure, { kind: StatusKind; word: string }> = {
+  normal: { kind: "ok", word: "normal" },
+  warn: { kind: "warn", word: "high" },
+  critical: { kind: "bad", word: "critical" },
 };
 
 const PARTS = [
@@ -27,7 +28,7 @@ export function PressureBadge({ pressure }: { pressure: MemoryPressure }) {
   const p = PRESSURE[pressure];
   return (
     <span className={s.badge} data-pressure={pressure}>
-      <span aria-hidden="true">{p.glyph}</span> pressure {p.word}
+      <StatusIcon kind={p.kind} /> pressure {p.word}
     </span>
   );
 }

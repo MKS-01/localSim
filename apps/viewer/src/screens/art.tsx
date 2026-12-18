@@ -1,3 +1,4 @@
+import { AlertIcon, CheckIcon, CrossIcon, RingIcon } from "../icons.tsx";
 import s from "./screens.module.css";
 
 // Line drawings for empty states: hairline strokes in currentColor, tokens only (Ghost).
@@ -91,5 +92,26 @@ export function Spinner({ label }: { label?: string }) {
       <circle cx="8" cy="8" r="6.5" className={s.spinnerTrack} />
       <path d="M8 1.5 a6.5 6.5 0 0 1 6.5 6.5" className={s.spinnerArc} />
     </svg>
+  );
+}
+
+export type StatusKind = "ok" | "bad" | "warn" | "off" | "busy";
+
+/** The icon beside a status word. Colour comes from the surrounding tone, never alone. */
+export function StatusIcon({ kind }: { kind: StatusKind }) {
+  return (
+    <span className={s.si} aria-hidden="true">
+      {kind === "busy" ? (
+        <Spinner />
+      ) : kind === "ok" ? (
+        <CheckIcon size={14} />
+      ) : kind === "bad" ? (
+        <CrossIcon size={14} />
+      ) : kind === "warn" ? (
+        <AlertIcon size={14} />
+      ) : (
+        <RingIcon size={14} />
+      )}
+    </span>
   );
 }

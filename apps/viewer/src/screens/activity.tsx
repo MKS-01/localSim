@@ -1,8 +1,11 @@
 import type { Activity, Capacity, Workload } from "@localsim/protocol";
 import { useCallback, useRef, useState } from "react";
 import { getActivity, usePoll } from "../api.ts";
+import { useViewer } from "../store.ts";
 import a from "./activity.module.css";
+import { StatusIcon, type StatusKind } from "./art.tsx";
 import { PressureBadge } from "./memory.tsx";
+import { ActivitySkeleton } from "./progress.tsx";
 import s from "./screens.module.css";
 
 const GB = 1024 ** 3;
@@ -77,18 +80,18 @@ function Slots({ c, devices }: { c: Capacity; devices: Workload[] }) {
   return (
     <div className={a.slots}>
       {Array.from({ length: n }, (_, i) => {
-        const [cls, glyph, note] =
+        const [cls, kind, note]: [string, StatusKind, string] =
           i < c.running
-            ? [a.slotRun, "✓", devices[i]?.name ?? "running"]
+            ? [a.slotRun ?? "", "ok", devices[i]?.name ?? "running"]
             : i < c.comfortable
-              ? ["", "○", "comfortable"]
+              ? ["", "off", "comfortable"]
               : i < c.max
-                ? [a.slotWarn, "!", "only without a build"]
-                : [a.slotNo, "✕", "refused"];
+                ? [a.slotWarn ?? "", "warn", "only without a build"]
+                : [a.slotNo ?? "", "bad", "refused"];
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its position
           <div key={i} className={`${a.slot} ${cls}`}>
-            {glyph} Slot {i + 1}
+            <StatusIcon kind={kind} /> Slot {i + 1}
             <span>{note}</span>
           </div>
         );
@@ -193,7 +196,7 @@ function Workloads({ rows }: { rows: Workload[] }) {
             <span className={TAG[w.kind]}>{KIND[w.kind]}</span>
           </span>
           <span className={s.ok}>
-            <span aria-hidden="true">✓</span> {w.state}
+            <StatusIcon kind="ok" /> {w.state}
           </span>
           <span>{w.kind === "usb" ? "—" : `${gb(w.memBytes)} GB`}</span>
           <span>{w.cpuPct === null ? "—" : `${w.cpuPct}%`}</span>
@@ -213,6 +216,7 @@ function Workloads({ rows }: { rows: Workload[] }) {
 type Series = Record<string, number[]>;
 
 export function ActivityPanel({ visible }: { visible: boolean }) {
+  const rig = useViewer((st) => st.rig) ?? "the rig";
   const [data, setData] = useState<Activity | null>(null);
   const [failed, setFailed] = useState(false);
   const [every, setEvery] = useState(1);
@@ -268,12 +272,12 @@ export function ActivityPanel({ visible }: { visible: boolean }) {
         {mem && <PressureBadge pressure={mem.pressure} />}
         {failed && (
           <span className={s.bad}>
-            <span aria-hidden="true">✕</span> no answer from the rig
+            <StatusIcon kind="bad" /> no answer from the rig
           </span>
         )}
       </div>
 
-      {!data && !failed && <p className={s.dim}>… Reading the rig</p>}
+      {!data && !failed && <ActivitySkeleton rig={rig} />}
 
       {data && !h && (
         <p className={s.dim}>

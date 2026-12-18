@@ -3,9 +3,11 @@ import { useCallback, useState } from "react";
 import { getHost, getRig, usePoll } from "../api.ts";
 import { useViewer } from "../store.ts";
 import { ActivityPanel, type RigTab, RigTabs } from "./activity.tsx";
+import { StatusIcon } from "./art.tsx";
 import m from "./memory.module.css";
 import { MemoryCard } from "./memory.tsx";
 import { RigOffline } from "./offline.tsx";
+import { RigsSkeleton } from "./progress.tsx";
 import s from "./screens.module.css";
 import { SetupGuide } from "./setup.tsx";
 
@@ -18,7 +20,7 @@ function uptime(sec: number) {
   return h ? `${h} h ${m} min` : `${m} min`;
 }
 
-function time(iso: string) {
+export function time(iso: string) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toTimeString().slice(0, 5);
 }
@@ -67,13 +69,7 @@ export function RigsScreen({ visible }: { visible: boolean }) {
       </main>
     );
   }
-  if (!rig) {
-    return (
-      <main className={s.page}>
-        <p className={s.dim}>… Asking {name} for its status</p>
-      </main>
-    );
-  }
+  if (!rig) return <RigsSkeleton rig={name} />;
   return (
     <main className={s.page}>
       <section className={s.panelBox}>
@@ -81,7 +77,7 @@ export function RigsScreen({ visible }: { visible: boolean }) {
           <h1 className={s.rigName}>{rig.rig}</h1>
           <RigTabs tab={tab} onTab={setTab} />
           <span className={failed ? s.bad : s.ok}>
-            <span aria-hidden="true">{failed ? "✕" : "✓"}</span>{" "}
+            <StatusIcon kind={failed ? "bad" : "ok"} />{" "}
             {failed
               ? "not reachable"
               : `linked${rtt !== null ? ` · rtt ${rtt.toFixed(1)} ms` : ""}`}
@@ -189,7 +185,9 @@ export function RigsScreen({ visible }: { visible: boolean }) {
                         <td className={s.dim}>{time(a.t)}</td>
                         <td>{a.action}</td>
                         <td>{a.target}</td>
-                        <td className={a.ok ? s.ok : s.bad}>{a.ok ? "✓ ok" : "✕ failed"}</td>
+                        <td className={a.ok ? s.ok : s.bad}>
+                          <StatusIcon kind={a.ok ? "ok" : "bad"} /> {a.ok ? "ok" : "failed"}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

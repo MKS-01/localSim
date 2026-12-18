@@ -1,19 +1,22 @@
 import type { Device } from "@localsim/protocol";
 import { useEffect, useRef, useState } from "react";
 import { type DeviceAction, deviceAction, installBuild, MAX_BUILD_BYTES } from "../api.ts";
+import { ApkIcon, InstallIcon, PlayIcon, RefreshIcon, StopIcon, UploadIcon } from "../icons.tsx";
 import { useViewer } from "../store.ts";
 import { sendControl } from "../stream/control.ts";
-import { EmptyDeviceArt, LinkArt, Spinner } from "./art.tsx";
+import { EmptyDeviceArt, Spinner, StatusIcon, type StatusKind } from "./art.tsx";
 import { RigOffline } from "./offline.tsx";
+import { RigGlance } from "./overview.tsx";
+import { Bar, DevicesSkeleton, Stripe } from "./progress.tsx";
 import s from "./screens.module.css";
 
 import { SetupGuide } from "./setup.tsx";
 
-const STATE: Record<Device["state"], { glyph: string; label: string; tone: string }> = {
-  off: { glyph: "○", label: "off", tone: s.dim ?? "" },
-  booting: { glyph: "…", label: "booting", tone: s.dim ?? "" },
-  running: { glyph: "✓", label: "running", tone: s.ok ?? "" },
-  stopping: { glyph: "…", label: "stopping", tone: s.dim ?? "" },
+const STATE: Record<Device["state"], { icon: StatusKind; label: string; tone: string }> = {
+  off: { icon: "off", label: "off", tone: s.dim ?? "" },
+  booting: { icon: "busy", label: "booting", tone: s.dim ?? "" },
+  running: { icon: "ok", label: "running", tone: s.ok ?? "" },
+  stopping: { icon: "busy", label: "stopping", tone: s.dim ?? "" },
 };
 
 const notify = (ok: boolean, text: string) =>
@@ -67,8 +70,6 @@ function useElapsed(avd: string, active: boolean): number {
 function Progress({ d }: { d: Device }) {
   const booting = d.state === "booting";
   const secs = useElapsed(d.avd, true);
-  // An estimate, so it never reaches the end: the words and the clock are the truth.
-  const fill = booting ? Math.min(0.9, secs / 60) : Math.min(0.9, secs / 10);
   return (
     <div className={s.progress}>
       <div className={s.progressRow}>
@@ -78,9 +79,7 @@ function Progress({ d }: { d: Device }) {
           {clock(secs)}
         </span>
       </div>
-      <div className={s.bar} aria-hidden="true">
-        <div className={s.barFill} style={{ width: `${Math.round(fill * 100)}%` }} />
-      </div>
+      <Stripe />
       {booting && (
         <p className={s.hint}>Open appears here when Android is up. You can leave this page.</p>
       )}
@@ -139,7 +138,7 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
       <div className={s.cardRow}>
         <b>{d.name}</b>
         <span className={st.tone}>
-          <span aria-hidden="true">{st.glyph}</span> {st.label}
+          <StatusIcon kind={st.icon} /> {st.label}
         </span>
       </div>
       <div className={s.cardSub}>
@@ -163,11 +162,19 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
             {!usb && (
               <button
                 type="button"
-                className={s.button}
+                className={`${s.button} ${s.btnBusy}`}
                 disabled={busy !== null}
                 onClick={() => act("stop")}
               >
-                Stop
+                {busy === "stop" ? (
+                  <>
+                    <Spinner /> Stopping…
+                  </>
+                ) : (
+                  <>
+                    <StopIcon /> Stop
+                  </>
+                )}
               </button>
             )}
           </>
@@ -176,11 +183,11 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
         {!usb && d.state === "off" && busy !== "boot" && (
           <button
             type="button"
-            className={s.buttonAccent}
+            className={`${s.buttonAccent} ${s.btnBusy}`}
             disabled={busy !== null}
             onClick={() => act("boot")}
           >
-            Boot
+            <PlayIcon /> Boot
           </button>
         )}
         {ask && (
@@ -204,12 +211,113 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
   );
 }
 
+type Run = {
+  name: string;
+  mb: number;
+  avd: string;
+  device: string;
+  phase: "uploading" | "installing" | "done" | "failed";
+  progress: number;
+  text: string;
+};
+
+const mbText = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
+
+/** Upload, install, done: each phase says where it is, and the upload has a number. */
+function InstallRun({ run, onRetry }: { run: Run; onRetry: (() => void) | null }) {
+  const { phase } = run;
+  const upload = phase === "uploading" ? "now" : "done";
+  const install =
+    phase === "uploading"
+      ? ""
+      : phase === "installing"
+        ? "now"
+        : phase === "failed"
+          ? "fail"
+          : "done";
+  const done = phase === "done" ? "done" : "";
+  const cls = (t: string) =>
+    t === "now" ? s.flowNow : t === "done" ? s.flowDone : t === "fail" ? s.flowFail : "";
+  const sub =
+    phase === "uploading"
+      ? `${mbText(run.progress * run.mb * 1024 * 1024)} of ${run.mb.toFixed(1)} MB · ${Math.round(run.progress * 100)}%`
+      : phase === "installing"
+        ? `${run.mb.toFixed(1)} MB · uploaded`
+        : phase === "done"
+          ? `Installed on ${run.device}`
+          : "Install failed";
+  return (
+    <div
+      className={`${s.flowCard} ${phase === "done" ? s.flowOk : phase === "failed" ? s.flowBad : ""}`}
+    >
+      <div className={s.flowSteps}>
+        <span className={cls(upload)}>
+          <UploadIcon size={14} /> Upload
+        </span>
+        <span aria-hidden="true">—</span>
+        <span className={cls(install)}>
+          <InstallIcon size={14} /> Install
+        </span>
+        <span aria-hidden="true">—</span>
+        <span className={cls(done)}>
+          <StatusIcon kind="ok" /> Done
+        </span>
+      </div>
+      <div className={s.flowFile}>
+        <ApkIcon size={20} />
+        <div>
+          <span>{run.name}</span>
+          <span className={s.dim}>{sub}</span>
+        </div>
+      </div>
+      {phase === "uploading" && <Bar value={run.progress} />}
+      {phase === "installing" && <Stripe />}
+      {phase === "done" && <Bar value={1} tone="ok" />}
+      {phase === "failed" && <Bar value={1} tone="bad" />}
+      <div className={s.flowFoot} role="status">
+        {phase === "uploading" && (
+          <span className={s.dim}>
+            <Spinner /> Uploading to the rig
+          </span>
+        )}
+        {phase === "installing" && (
+          <span className={s.dim}>
+            <Spinner /> Installing on {run.device} as _lsim
+          </span>
+        )}
+        {phase === "done" && (
+          <>
+            <span className={s.ok}>
+              <StatusIcon kind="ok" /> Installed
+            </span>
+            <button type="button" className={s.primary} onClick={() => openDevice(run.avd)}>
+              <PlayIcon /> Open {run.device}
+            </button>
+          </>
+        )}
+        {phase === "failed" && (
+          <>
+            <span className={s.bad}>
+              <StatusIcon kind="bad" /> {run.text}
+            </span>
+            {onRetry && (
+              <button type="button" className={s.button} onClick={onRetry}>
+                <RefreshIcon /> Retry
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Install({ devices }: { devices: Device[] }) {
   const running = devices.filter((d) => d.state === "running");
   const [file, setFile] = useState<File | null>(null);
   const [target, setTarget] = useState("");
   const [drag, setDrag] = useState(false);
-  const [progress, setProgress] = useState<number | null>(null);
+  const [run, setRun] = useState<Run | null>(null);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const avd = running.some((d) => d.avd === target)
     ? target
@@ -235,27 +343,33 @@ function Install({ devices }: { devices: Device[] }) {
       setFile(null);
       return setResult({ ok: false, text: "That build is over 512 MB." });
     }
+    setRun(null);
     setFile(f);
   };
 
   const install = async () => {
     if (!file || !avd) return;
-    setProgress(0);
+    const device = running.find((d) => d.avd === avd)?.name ?? avd;
+    const base = { name: file.name, mb: file.size / 1024 / 1024, avd, device, text: "" };
+    setRun({ ...base, phase: "uploading", progress: 0 });
     setResult(null);
-    const r = await installBuild(avd, file, setProgress);
-    setProgress(null);
-    setResult(r);
+    const r = await installBuild(avd, file, (p) =>
+      setRun((cur) =>
+        cur && cur.phase !== "done" && cur.phase !== "failed"
+          ? { ...cur, progress: p, phase: p >= 1 ? "installing" : "uploading" }
+          : cur,
+      ),
+    );
+    setRun({ ...base, phase: r.ok ? "done" : "failed", progress: 1, text: r.text });
     if (r.ok) setFile(null);
   };
 
-  const uploading = progress !== null;
-  const note = uploading
-    ? `… ${progress < 1 ? `Uploading ${Math.round(progress * 100)}%` : "Installing"} on the rig`
-    : result
-      ? `${result.ok ? "✓" : "✕"} ${result.text}`
-      : running.length === 0
-        ? "Boot a device first: a build installs only on a running device."
-        : "Up to 512 MB. The build goes through this Mac's lsim proxy to the rig, installs as _lsim, and is audited.";
+  const uploading = run?.phase === "uploading" || run?.phase === "installing";
+  const note = result
+    ? `${result.text}`
+    : running.length === 0
+      ? "Boot a device first: a build installs only on a running device."
+      : "Up to 512 MB. The build goes through this Mac's lsim proxy to the rig, installs as _lsim, and is audited.";
 
   return (
     <section aria-labelledby="install-h" className={s.section}>
@@ -316,17 +430,28 @@ function Install({ devices }: { devices: Device[] }) {
           </label>
           <button
             type="button"
-            className={s.primary}
+            className={`${s.primary} ${s.btnBusy}`}
             disabled={!file || !avd || uploading}
             onClick={install}
           >
-            {uploading ? "Installing…" : "Install"}
+            {uploading ? (
+              <>
+                <Spinner /> Installing…
+              </>
+            ) : (
+              <>
+                <InstallIcon /> Install
+              </>
+            )}
           </button>
         </div>
       </div>
-      <p role="status" className={result ? (result.ok ? s.ok : s.bad) : s.dim}>
-        {note}
-      </p>
+      {run && <InstallRun run={run} onRetry={file && avd ? install : null} />}
+      {!run && (
+        <p role="status" className={result ? s.bad : s.dim}>
+          {result && <StatusIcon kind="bad" />} {note}
+        </p>
+      )}
     </section>
   );
 }
@@ -348,7 +473,11 @@ function Problem({
     <div className={s.problem}>
       {art}
       <b className={bad ? s.bad : undefined}>
-        {bad && <span aria-hidden="true">✕ </span>}
+        {bad && (
+          <>
+            <StatusIcon kind="bad" />{" "}
+          </>
+        )}
         {title}
       </b>
       <p>{text}</p>
@@ -380,12 +509,7 @@ export function DevicesScreen({
   if (devices === null && (devicesError || status === "lost" || status === "unsupported")) {
     body = <RigOffline rig={rig} reason={devicesError ?? reason} retry={refresh} />;
   } else if (devices === null) {
-    body = (
-      <div className={s.problem} role="status">
-        <LinkArt state="connecting" right={rig} />
-        <p className={s.dim}>… Asking {rig} for its devices</p>
-      </div>
-    );
+    body = <DevicesSkeleton rig={rig} />;
   } else if (devices.length === 0) {
     body = (
       <Problem
@@ -422,6 +546,7 @@ export function DevicesScreen({
           the rig as _lsim and are written to its audit log.
         </p>
         <Install devices={devices} />
+        <RigGlance />
       </>
     );
   }

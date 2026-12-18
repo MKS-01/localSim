@@ -608,3 +608,253 @@
   gap: 8px;
   font-size: 12px;
 }
+
+/* Loading and progress: skeleton, stripe, bar, install steps (see plan canvas board 18) */
+.si {
+  display: inline-flex;
+  vertical-align: -2px;
+}
+
+.sk {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.skNote {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.skFacts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.skTiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.skTile {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skRow {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 12px;
+  padding: 7px 0;
+}
+
+.track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.stripe,
+.fill,
+.fillOk,
+.fillBad {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.fill {
+  background: var(--accent);
+  transition: width 200ms linear;
+}
+
+.fillOk {
+  background: var(--success);
+}
+
+.fillBad {
+  background: var(--danger);
+}
+
+.stripe {
+  width: 100%;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--accent-50) 0,
+    var(--accent-50) 6px,
+    var(--accent-08) 6px,
+    var(--accent-08) 12px
+  );
+  background-size: 17px 17px;
+  animation: stripe 1s linear infinite;
+}
+
+@keyframes stripe {
+  to {
+    background-position: 17px 0;
+  }
+}
+
+.flowCard {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.flowOk {
+  border-color: var(--success);
+}
+
+.flowBad {
+  border-color: var(--danger);
+}
+
+.flowSteps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.flowSteps > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flowDone {
+  color: var(--success);
+}
+
+.flowNow {
+  color: var(--accent);
+}
+
+.flowFail {
+  color: var(--danger);
+}
+
+.flowFile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.flowFile > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.flowFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  min-height: 28px;
+}
+
+.flowFoot .button,
+.flowFoot .primary {
+  min-height: 28px;
+  padding: 0 12px;
+}
+
+.btnBusy {
+  min-width: 96px;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk,
+  .stripe {
+    animation: none;
+  }
+  .fill {
+    transition: none;
+  }
+}
+
+.skScreen {
+  width: 120px;
+  height: 240px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skScreen {
+    animation: none;
+  }
+}
+
+.skStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.glanceHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.glanceBox {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.glanceRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.linkBtn {
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.linkBtn:hover {
+  color: var(--accent-hi);
+}
+
+.warn {
+  color: var(--warning);
+}

@@ -15,8 +15,9 @@ import {
   RotateIcon,
 } from "./icons.tsx";
 import { Splitter, usePanelWidths } from "./panels.tsx";
-import { Spinner } from "./screens/art.tsx";
+import { Spinner, StatusIcon, type StatusKind } from "./screens/art.tsx";
 import { DevicesScreen, openDevice } from "./screens/devices.tsx";
+import { ScreenSkeleton } from "./screens/progress.tsx";
 import { RigsScreen } from "./screens/rigs.tsx";
 import { type Page, type PanelTab, useViewer } from "./store.ts";
 import { setSender } from "./stream/control.ts";
@@ -29,12 +30,12 @@ import type {
   WorkerOut,
 } from "./stream/messages.ts";
 
-const STATUS: Record<StreamStatus, { glyph: string; label: string; tone: string }> = {
-  connecting: { glyph: "…", label: "connecting", tone: styles.dim ?? "" },
-  waiting: { glyph: "…", label: "waiting for video", tone: styles.dim ?? "" },
-  streaming: { glyph: "✓", label: "streaming", tone: styles.ok ?? "" },
-  lost: { glyph: "✕", label: "connection lost, retrying", tone: styles.bad ?? "" },
-  unsupported: { glyph: "✕", label: "browser unsupported", tone: styles.bad ?? "" },
+const STATUS: Record<StreamStatus, { kind: StatusKind; label: string; tone: string }> = {
+  connecting: { kind: "busy", label: "connecting", tone: styles.dim ?? "" },
+  waiting: { kind: "busy", label: "waiting for video", tone: styles.dim ?? "" },
+  streaming: { kind: "ok", label: "streaming", tone: styles.ok ?? "" },
+  lost: { kind: "bad", label: "connection lost, retrying", tone: styles.bad ?? "" },
+  unsupported: { kind: "bad", label: "browser unsupported", tone: styles.bad ?? "" },
 };
 
 // The canvas moves to the worker exactly once per page, whatever React re-runs.
@@ -291,7 +292,7 @@ function ScreenEmpty() {
     body = (
       <>
         <b className={styles.bad}>
-          <span aria-hidden="true">✕</span> Rig not linked
+          <StatusIcon kind="bad" /> Rig not linked
         </b>
         <p>
           This Mac can't reach lsimd on {rig}
@@ -314,6 +315,7 @@ function ScreenEmpty() {
     const gaveUp = resyncs >= 3 && waitingMs > 6000;
     body = (
       <>
+        {!gaveUp && <ScreenSkeleton />}
         <b className={styles.loading}>
           {!gaveUp && <Spinner />}
           {gaveUp
@@ -370,7 +372,7 @@ function ScreenEmpty() {
     body = (
       <>
         <b className={styles.bad}>
-          <span aria-hidden="true">✕</span> This browser can't show the stream
+          <StatusIcon kind="bad" /> This browser can't show the stream
         </b>
         <p>{error ?? "It has no WebCodecs H.264 decoder."} Use a desktop Chrome.</p>
       </>
@@ -496,7 +498,7 @@ function Notice() {
     <div role="status" className={styles.notice}>
       {fresh && (
         <span className={notice.level === "error" ? styles.bad : styles.ok}>
-          <span aria-hidden="true">{notice.level === "error" ? "✕" : "✓"}</span> {notice.text}
+          <StatusIcon kind={notice.level === "error" ? "bad" : "ok"} /> {notice.text}
         </span>
       )}
     </div>
@@ -578,7 +580,7 @@ function DeviceStage() {
           </>
         )}
         <span className={s.tone}>
-          <span aria-hidden="true">{s.glyph}</span> {s.label}
+          <StatusIcon kind={s.kind} /> {s.label}
         </span>
       </div>
       <div role="toolbar" aria-label="Device controls" className={styles.toolbar}>
@@ -651,7 +653,7 @@ function Sidebar() {
               <span className={styles.deviceRow}>
                 <b>{d.name}</b>
                 <span className={running ? styles.ok : styles.dim}>
-                  <span aria-hidden="true">{running ? "✓" : d.state === "off" ? "○" : "…"}</span>{" "}
+                  <StatusIcon kind={running ? "ok" : d.state === "off" ? "off" : "busy"} />{" "}
                   {d.state}
                 </span>
               </span>
@@ -865,7 +867,11 @@ function AppTab() {
         }}
         aria-invalid={!valid}
       />
-      {!valid && <span className={styles.bad}>✕ Not a package name, e.g. com.example.app</span>}
+      {!valid && (
+        <span className={styles.bad}>
+          <StatusIcon kind="bad" /> Not a package name, e.g. com.example.app
+        </span>
+      )}
       <div className={styles.appActions}>
         {button("launch", "Launch")}
         {button("stop", "Force stop")}

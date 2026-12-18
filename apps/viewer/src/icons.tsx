@@ -1,10 +1,10 @@
 // Stroke icons, drawn in currentColor so they take the button's text colour.
-function Icon({ children }: { children: React.ReactNode }) {
+function Icon({ children, size = 16 }: { children: React.ReactNode; size?: number }) {
   return (
     <svg
       aria-hidden="true"
-      width={16}
-      height={16}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -74,5 +74,59 @@ export const FoldOpenIcon = () => (
   <Icon>
     <rect x="3" y="5" width="18" height="14" rx="2" />
     <path d="M12 5v14" strokeDasharray="2 2" />
+  </Icon>
+);
+
+// Status, file and action icons for loading and progress states.
+export const CheckIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <path d="M5 12l5 5 9-10" />
+  </Icon>
+);
+export const CrossIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+export const AlertIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <path d="M12 4l9 16H3z" />
+    <path d="M12 10v4M12 17.5v.01" />
+  </Icon>
+);
+export const RingIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <circle cx="12" cy="12" r="6" />
+  </Icon>
+);
+export const ApkIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+    <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+  </Icon>
+);
+export const UploadIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+  </Icon>
+);
+export const InstallIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <path d="M12 4v10M7 10l5 5 5-5M5 20h14" />
+  </Icon>
+);
+export const RefreshIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
+  </Icon>
+);
+export const PlayIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <path d="M8 5l11 7-11 7z" />
+  </Icon>
+);
+export const StopIcon = ({ size }: { size?: number }) => (
+  <Icon {...(size ? { size } : {})}>
+    <rect x="6" y="6" width="12" height="12" rx="2" />
   </Icon>
 );

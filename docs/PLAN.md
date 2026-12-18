@@ -3,6 +3,21 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-18 · Loading, progress and icon states in the viewer
+
+- **Four patterns, one icon set** (plan canvas board 18): a skeleton for a page's first
+  load, a bar with a number where bytes are known (upload), a moving stripe where length is
+  unknown (install on the rig, boot), and a busy button that keeps its width. Status is an
+  icon plus a word plus a colour; the text glyphs (✓ ✕ ○ …) are gone from the viewer.
+- **No bar fills on a guess.** The boot bar that climbed to 90% is now the stripe; the
+  words and the clock carry the information. The skeleton line "Asking <rig>" shows only
+  after 400 ms. Reduced motion stops the pulse, stripe and spinner.
+- **Devices page gained two read-only sections** under Install a build: room on the rig
+  (running, comfortable, only-without-a-build, memory in use) and the last five audit
+  entries, both from data the rig already sends and both linking to Rigs.
+- **Not built:** boot phases as a checklist (the rig reports no real phase, only elapsed
+  time, so the words stay time-based), a cancel button for uploads.
+
 ## 2026-12-18 · A real Android phone over USB, checked on hardware
 
 - **Verified by the user on a real Android phone** plugged into the rig: it appears as a

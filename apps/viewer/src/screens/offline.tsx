@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LinkArt } from "./art.tsx";
+import { LinkArt, StatusIcon } from "./art.tsx";
 import s from "./screens.module.css";
 
 /**
@@ -22,7 +22,7 @@ export function RigOffline({
     <div className={s.problem} role="status">
       <LinkArt state="broken" right={rig} />
       <b className={s.bad}>
-        <span aria-hidden="true">✕ </span>No rig connected
+        <StatusIcon kind="bad" /> No rig connected
       </b>
       <p>
         This Mac can't reach lsimd on {rig}

@@ -1,3 +1,4 @@
+import { CheckIcon } from "../icons.tsx";
 import s from "./screens.module.css";
 
 /** What the dashboard can see for itself; a step it can't see stays unticked. */
@@ -103,7 +104,7 @@ export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
             aria-current={i === next ? "step" : undefined}
           >
             <span className={s.stepMark} aria-hidden="true">
-              {st.done ? "✓" : i + 1}
+              {st.done ? <CheckIcon size={14} /> : i + 1}
             </span>
             <div className={s.stepText}>
               <b>
