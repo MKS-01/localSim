@@ -64,6 +64,7 @@
         "@grpc/grpc-js": "^1.14.7",
         "@grpc/proto-loader": "^0.8.1",
         "@localsim/protocol": "workspace:*",
+        "@localsim/stream": "workspace:*",
       },
     },
     "packages/link": {
@@ -77,6 +78,9 @@
     },
     "packages/provision": {
       "name": "@localsim/provision",
+      "dependencies": {
+        "@localsim/stream": "workspace:*",
+      },
     },
     "packages/security": {
       "name": "@localsim/security",

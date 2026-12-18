@@ -4,7 +4,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { androidDevices, type RawFrame } from "@localsim/devices";
+import {
+  androidDevices,
+  combineDevices,
+  macmonSampler,
+  type RawFrame,
+  usbDevices,
+} from "@localsim/devices";
 import {
   encoderArgs,
   encodeSized,
@@ -27,6 +33,10 @@ const { values } = parseArgs({
     source: { type: "string", default: "test-pattern" },
     ffmpeg: { type: "string", default: "/opt/homebrew/bin/ffmpeg" },
     sdk: { type: "string", default: "/opt/homebrew/share/android-commandlinetools" },
+    // macmon feeds the Activity page's CPU, GPU and power; absent means those parts stay empty.
+    macmon: { type: "string", default: "/opt/homebrew/bin/macmon" },
+    // The pinned scrcpy-server that `lsim rig setup` installs, for real phones on a cable.
+    scrcpy: { type: "string", default: "/opt/homebrew/share/lsim/scrcpy-server-v5.1.jar" },
   },
 });
 
@@ -53,7 +63,10 @@ const encode = (pictures: AsyncIterable<RawFrame>) =>
 const devices =
   values.source === "emulator"
     ? {
-        manager: androidDevices({ home: homedir(), sdk: values.sdk, box: EMU_BOX }),
+        manager: combineDevices(
+          androidDevices({ home: homedir(), sdk: values.sdk, box: EMU_BOX }),
+          usbDevices({ sdk: values.sdk, jar: values.scrcpy, box: EMU_BOX }),
+        ),
         encode,
         uploads: join(values.home, "uploads"),
       }
@@ -76,7 +89,7 @@ const server = createDaemon({
   ...(values.source === "test-pattern"
     ? { video: ffmpegFrames(encoderArgs(testPatternInput()), values.ffmpeg) }
     : {}),
-  ...(devices ? { devices } : {}),
+  ...(devices ? { devices, sampler: macmonSampler(values.macmon) } : {}),
   audit: fileAudit(auditPath),
   recentAudit: (n) => recentAudit(auditPath, n),
 });

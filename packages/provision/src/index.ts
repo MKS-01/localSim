@@ -7,6 +7,7 @@ export {
   LSIM_USER,
   type RigConfig,
   rigSteps,
+  SCRCPY_JAR,
   systemScript,
 } from "./rig-steps.ts";
 export { doctor, type Outcome, type StepReport, setup } from "./runner.ts";

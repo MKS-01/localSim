@@ -45,6 +45,10 @@ export const Device = z.strictObject({
   api: z.number().int().positive().nullable(),
   abi: z.string().max(32).nullable(),
   state: z.enum(["off", "booting", "running", "stopping"]),
+  /** Absent means an emulator. A "usb" device is a real phone plugged into the rig. */
+  kind: z.enum(["emulator", "usb"]).optional(),
+  /** Why a device is not usable, in words for the user (a phone still to be authorized). */
+  detail: z.string().max(160).optional(),
   /** The postures a foldable supports; absent on a device that does not fold. */
   postures: z.array(Posture).max(3).optional(),
 });
@@ -62,6 +66,8 @@ export type DeviceList = z.infer<typeof DeviceList>;
 export const ActionReply = z.strictObject({
   ok: z.boolean(),
   text: z.string().max(500),
+  /** On a refused boot: true means "ask the user, then repeat the request with ?confirm=1". */
+  confirm: z.boolean().optional(),
 });
 export type ActionReply = z.infer<typeof ActionReply>;
 
@@ -105,6 +111,80 @@ export const DeviceMemory = z.strictObject({
   configuredBytes: Bytes.nullable(),
 });
 export type DeviceMemory = z.infer<typeof DeviceMemory>;
+
+const Percent = z.number().min(0).max(6400);
+
+/** One thing on the rig that localSim runs. Nothing else on the Mac is ever named. */
+export const Workload = z.strictObject({
+  /** An AVD name, "usb-<8 hex>", "build" or "system". Never a serial or a process name. */
+  id: z.string().max(64),
+  name: z.string().max(64),
+  kind: z.enum(["emulator", "usb", "build", "system"]),
+  state: z.enum(["running", "connected", "working"]),
+  memBytes: Bytes,
+  /** Percent of one core, so a busy emulator can pass 100. Null when it has no process here. */
+  cpuPct: Percent.nullable(),
+  /** Null when the rig cannot attribute GPU use to it. */
+  gpuPct: Percent.nullable(),
+  /** Set only for the device the stream shows. */
+  stream: z
+    .strictObject({ fps: z.number().min(0).max(1000), mbps: z.number().min(0).max(1000) })
+    .nullable(),
+  upS: Bytes.nullable(),
+});
+export type Workload = z.infer<typeof Workload>;
+
+const Cluster = z.strictObject({
+  pct: Percent,
+  mhz: z.number().int().nonnegative(),
+  cores: z.number().int().nonnegative(),
+});
+
+/** CPU, GPU, power and heat from macmon. Absent on a rig that does not have it. */
+export const Hardware = z.strictObject({
+  chip: z.string().max(64),
+  gpuCores: z.number().int().nonnegative().nullable(),
+  p: Cluster,
+  e: Cluster,
+  gpu: z.strictObject({ pct: Percent, mhz: z.number().int().nonnegative() }),
+  power: z.strictObject({
+    cpuW: z.number().nonnegative(),
+    gpuW: z.number().nonnegative(),
+    /** The video encoder block; null where the chip does not report it. */
+    mediaW: z.number().nonnegative().nullable(),
+    totalW: z.number().nonnegative(),
+  }),
+  tempC: z.strictObject({ cpu: z.number().nullable(), gpu: z.number().nullable() }),
+  fansRpm: z.number().int().nonnegative().nullable(),
+});
+export type Hardware = z.infer<typeof Hardware>;
+
+/** How many emulators the rig's memory holds. See docs/PLAN.md for the sum. */
+export const Capacity = z.strictObject({
+  /** Running or booting emulators. USB phones never count. */
+  running: z.number().int().nonnegative(),
+  /** How many can run with a build running beside them. */
+  comfortable: z.number().int().nonnegative(),
+  /** How many fit before memory pressure. */
+  max: z.number().int().nonnegative(),
+  /** What the next emulator is expected to take. */
+  footprintBytes: Bytes,
+  baselineBytes: Bytes,
+  reserveBytes: Bytes,
+  devicesBytes: Bytes,
+  totalBytes: Bytes,
+});
+export type Capacity = z.infer<typeof Capacity>;
+
+/** GET /v1/activity: what the rig is doing now. Polled about once a second by an open page. */
+export const Activity = z.strictObject({
+  rig: Callsign,
+  hardware: Hardware.nullable(),
+  memory: HostMemory.nullable(),
+  capacity: Capacity.nullable(),
+  workloads: z.array(Workload).max(32),
+});
+export type Activity = z.infer<typeof Activity>;
 
 /** GET /v1/rig: the rig's identity, health and recent activity. */
 export const RigStatus = z.strictObject({
@@ -199,8 +279,6 @@ const ActiveDevice = z.strictObject({
   type: z.literal("device"),
   avd: AvdName.nullable(),
 });
-export type TouchInput = z.infer<typeof Touch>;
-export type KeyInput = z.infer<typeof Key>;
 
 /** JSON messages on the /v1/stream WebSocket. Video frames travel as binary messages. */
 export const ControlMessage = z.discriminatedUnion("type", [

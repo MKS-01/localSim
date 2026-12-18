@@ -1,14 +1,19 @@
+import { SCRCPY_SHA256, SCRCPY_URL, SCRCPY_VERSION } from "@localsim/stream";
 import { must, type Step, succeeds } from "./step.ts";
 
 export const LSIM_USER = "_lsim";
 export const LSIM_HOME = "/var/lsim";
 export const ANDROID_SDK = "/opt/homebrew/share/android-commandlinetools";
+/** The pinned scrcpy-server for real phones; lsimd pushes it to the phone it mirrors. */
+export const SCRCPY_JAR = `/opt/homebrew/share/lsim/scrcpy-server-v${SCRCPY_VERSION}.jar`;
 export const JAVA_HOME = "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home";
-export const FORMULAE = ["bun", "rsync", "openjdk@21"] as const;
+export const FORMULAE = ["bun", "rsync", "openjdk@21", "macmon"] as const;
 const FORMULA_SOURCE: Record<(typeof FORMULAE)[number], string> = {
   bun: "oven-sh/bun/bun",
   rsync: "rsync",
   "openjdk@21": "openjdk@21",
+  // Reads CPU, GPU and power without root, for the Activity page.
+  macmon: "macmon",
 };
 
 export interface RigConfig {
@@ -99,7 +104,7 @@ export function rigSteps(cfg: RigConfig): Step[] {
     },
     {
       id: "formulae",
-      title: "Bun, GNU rsync, JDK 21",
+      title: "Bun, GNU rsync, JDK 21, macmon",
       async check(sh) {
         const r = await sh.run(`brew list --versions ${FORMULAE.join(" ")}`);
         const have = new Set(r.stdout.split("\n").map((l) => l.split(" ")[0]));
@@ -173,6 +178,33 @@ export function rigSteps(cfg: RigConfig): Step[] {
         describe: "sdkmanager install",
         async apply(sh) {
           await must(sh, sdkmanager(`"platform-tools" "emulator" "${cfg.systemImage}"`));
+        },
+      },
+    },
+    {
+      id: "scrcpy-server",
+      title: `scrcpy-server ${SCRCPY_VERSION} (for real phones)`,
+      async check(sh) {
+        const ok = await succeeds(
+          sh,
+          `test "$(shasum -a 256 ${SCRCPY_JAR} | cut -d' ' -f1)" = ${SCRCPY_SHA256}`,
+        );
+        return ok
+          ? { ok: true, detail: "installed, checksum matches" }
+          : { ok: false, detail: "missing or not the pinned file" };
+      },
+      fix: {
+        kind: "auto",
+        describe: "download, check the SHA-256, install",
+        async apply(sh) {
+          // The checksum is compared before the file moves into place: no other bytes get in.
+          await must(
+            sh,
+            `mkdir -p ${SCRCPY_JAR.replace(/\/[^/]+$/, "")} && t=$(mktemp) && ` +
+              `curl -fsSL -o "$t" ${SCRCPY_URL} && ` +
+              `test "$(shasum -a 256 "$t" | cut -d' ' -f1)" = ${SCRCPY_SHA256} && ` +
+              `mv "$t" ${SCRCPY_JAR} && chmod 644 ${SCRCPY_JAR}`,
+          );
         },
       },
     },

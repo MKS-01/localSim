@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { Device, DeviceMemory } from "@localsim/protocol";
-import { residentBytes } from "../host.ts";
+import { processStats, residentBytes } from "../host.ts";
 import type { DeviceManager, DeviceSession } from "../port.ts";
 import { type ActionResult, adbRun, appArgs, openUrlArgs } from "./adb.ts";
 import { AVD_NAME, avdRamBytes, emulatorArgs, freePorts, listAvds } from "./avd.ts";
@@ -71,6 +71,25 @@ export function androidDevices(o: AndroidOptions): DeviceManager {
           running: !!e,
           usedBytes: e?.pid ? (rss.get(e.pid) ?? null) : null,
           configuredBytes: avdRamBytes(o.home, a.avd),
+        };
+      });
+    },
+
+    async workloads() {
+      const live = runningEmulators(o.home);
+      const stats = await processStats(live.flatMap((e) => (e.pid ? [e.pid] : [])));
+      const avds = listAvds(o.home);
+      return live.map((e) => {
+        const st = e.pid ? stats.get(e.pid) : undefined;
+        return {
+          id: e.avd,
+          name: avds.find((a) => a.avd === e.avd)?.name ?? e.avd,
+          kind: "emulator" as const,
+          state: "running" as const,
+          memBytes: st?.rssBytes ?? 0,
+          cpuPct: st ? Math.round(st.cpuPct) : null,
+          gpuPct: null, // macOS does not attribute GPU time to a process without root
+          upS: st?.upS ?? null,
         };
       });
     },

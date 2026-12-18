@@ -6,8 +6,6 @@ import { EmptyDeviceArt, LinkArt, Spinner } from "./art.tsx";
 import { RigOffline } from "./offline.tsx";
 import s from "./screens.module.css";
 
-const sx = s;
-
 import { SetupGuide } from "./setup.tsx";
 
 const STATE: Record<Device["state"], { glyph: string; label: string; tone: string }> = {
@@ -59,23 +57,23 @@ function useElapsed(avd: string, active: boolean): number {
 
 function Progress({ d }: { d: Device }) {
   const booting = d.state === "booting";
-  const s = useElapsed(d.avd, true);
+  const secs = useElapsed(d.avd, true);
   // An estimate, so it never reaches the end: the words and the clock are the truth.
-  const fill = booting ? Math.min(0.9, s / 60) : Math.min(0.9, s / 10);
+  const fill = booting ? Math.min(0.9, secs / 60) : Math.min(0.9, secs / 10);
   return (
-    <div className={sx.progress}>
-      <div className={sx.progressRow}>
+    <div className={s.progress}>
+      <div className={s.progressRow}>
         <Spinner />
-        <span role="status">{booting ? bootPhase(s) : "Stopping the emulator"}</span>
-        <span className={sx.progressTime} aria-hidden="true">
-          {clock(s)}
+        <span role="status">{booting ? bootPhase(secs) : "Stopping the emulator"}</span>
+        <span className={s.progressTime} aria-hidden="true">
+          {clock(secs)}
         </span>
       </div>
-      <div className={sx.bar} aria-hidden="true">
-        <div className={sx.barFill} style={{ width: `${Math.round(fill * 100)}%` }} />
+      <div className={s.bar} aria-hidden="true">
+        <div className={s.barFill} style={{ width: `${Math.round(fill * 100)}%` }} />
       </div>
       {booting && (
-        <p className={sx.hint}>Open appears here when Android is up. You can leave this page.</p>
+        <p className={s.hint}>Open appears here when Android is up. You can leave this page.</p>
       )}
     </div>
   );
@@ -83,15 +81,25 @@ function Progress({ d }: { d: Device }) {
 
 function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
   const [busy, setBusy] = useState<DeviceAction | "open" | null>(null);
-  const st = STATE[d.state];
-  const act = async (action: DeviceAction) => {
+  const usb = d.kind === "usb";
+  // A phone is "connected" or not: it has no boot to wait for.
+  const st = usb
+    ? d.state === "running"
+      ? { ...STATE.running, label: "connected" }
+      : { ...STATE.off, label: "unavailable" }
+    : STATE[d.state];
+  // lsimd asks before a boot past comfortable: the question waits here for a yes or no.
+  const [ask, setAsk] = useState<string | null>(null);
+  const act = async (action: DeviceAction, confirm = false) => {
     setBusy(action);
+    setAsk(null);
     if (action === "boot" || action === "stop") startedAt.set(d.avd, Date.now());
-    const r = await deviceAction(d.avd, action);
+    const r = await deviceAction(d.avd, action, confirm);
     setBusy(null);
     if (!r.ok) {
       startedAt.delete(d.avd);
-      notify(false, r.text);
+      if (r.confirm) setAsk(r.text);
+      else notify(false, r.text);
     }
     refresh();
   };
@@ -127,6 +135,7 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
       </div>
       <div className={s.cardSub}>
         <span className={s.tagAndroid}>ANDROID</span>
+        {usb && <span className={s.tagPlain}>USB PHONE</span>}
         {d.postures && <span className={s.tagPlain}>FOLDABLE</span>}
         {[d.api ? `API ${d.api}` : null, d.abi].filter(Boolean).join(" · ") || d.avd}
       </div>
@@ -142,17 +151,20 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
                 "Open"
               )}
             </button>
-            <button
-              type="button"
-              className={s.button}
-              disabled={busy !== null}
-              onClick={() => act("stop")}
-            >
-              Stop
-            </button>
+            {!usb && (
+              <button
+                type="button"
+                className={s.button}
+                disabled={busy !== null}
+                onClick={() => act("stop")}
+              >
+                Stop
+              </button>
+            )}
           </>
         )}
-        {d.state === "off" && busy !== "boot" && (
+        {usb && d.state === "off" && <p className={s.hint}>{d.detail ?? "Not available."}</p>}
+        {!usb && d.state === "off" && busy !== "boot" && (
           <button
             type="button"
             className={s.buttonAccent}
@@ -161,6 +173,19 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
           >
             Boot
           </button>
+        )}
+        {ask && (
+          <div className={s.confirm}>
+            <span>{ask}</span>
+            <span>
+              <button type="button" className={s.buttonAccent} onClick={() => act("boot", true)}>
+                Boot anyway
+              </button>{" "}
+              <button type="button" className={s.button} onClick={() => setAsk(null)}>
+                Cancel
+              </button>
+            </span>
+          </div>
         )}
         {inProgress && !running && (
           <Progress d={busy === "boot" ? { ...d, state: "booting" } : d} />

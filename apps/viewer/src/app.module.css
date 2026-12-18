@@ -139,11 +139,6 @@
   border-color: var(--accent);
 }
 
-.deviceFuture {
-  border-style: dashed;
-  color: var(--dim);
-}
-
 .deviceRow {
   display: flex;
   align-items: center;
@@ -354,21 +349,6 @@
 .steps code {
   color: var(--text);
   overflow-wrap: anywhere;
-}
-
-.deviceEmpty {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  font-size: 12px;
-  color: var(--dim);
-}
-
-.deviceEmpty b {
-  color: var(--text-2);
 }
 
 .screen:focus-visible {

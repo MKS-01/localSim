@@ -315,29 +315,6 @@
   margin: 0;
 }
 
-.meter {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.meterRow {
-  display: flex;
-  justify-content: space-between;
-}
-
-.meterTrack {
-  height: 3px;
-  background: var(--line);
-  border-radius: 2px;
-}
-
-.meterFill {
-  height: 3px;
-  background: var(--accent);
-  border-radius: 2px;
-}
-
 .tableBox {
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -606,10 +583,6 @@
   }
 }
 
-.problemArt {
-  color: var(--text-2);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .artFlow,
   .spinner {
@@ -623,4 +596,15 @@
   .primary {
     transition: none;
   }
+}
+
+.confirm {
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  color: var(--warning);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
 }

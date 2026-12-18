@@ -1,4 +1,5 @@
-import type { Device, DeviceMemory, LogLine, Posture } from "@localsim/protocol";
+import type { Device, DeviceMemory, LogLine, Posture, Workload } from "@localsim/protocol";
+import type { EncodedFrame } from "@localsim/stream";
 import type { ActionResult, AppAction } from "./android/adb.ts";
 import type { RawFrame } from "./android/emulator.ts";
 
@@ -18,7 +19,9 @@ export interface DeviceActions {
 
 /** One running device opened for viewing: its pictures, input, actions and log. */
 export interface DeviceSession {
-  pictures: AsyncIterable<RawFrame>;
+  /** Raw pictures that lsimd encodes. A device that already sends H.264 gives `video` instead. */
+  pictures?: AsyncIterable<RawFrame>;
+  video?: AsyncIterable<EncodedFrame>;
   input: DeviceInput;
   actions: DeviceActions;
   logs: AsyncIterable<LogLine>;
@@ -33,6 +36,8 @@ export interface DeviceManager {
   list(): Promise<Device[]>;
   /** Each device's configured RAM, and what its emulator holds now when it runs. */
   memory?(): Promise<DeviceMemory[]>;
+  /** One row per device that is running here, for the Activity page (no stream figures). */
+  workloads?(): Promise<Omit<Workload, "stream">[]>;
   /** Starts booting and returns at once; list() shows "booting" until it is ready. */
   boot(avd: string): Promise<ActionResult>;
   stop(avd: string): Promise<ActionResult>;
@@ -41,3 +46,6 @@ export interface DeviceManager {
   /** Installs an APK already written to a private file on the rig. */
   install(avd: string, apkPath: string): Promise<ActionResult>;
 }
+
+/** A device that could not be opened, in words safe to show the user (no paths, no serials). */
+export class OpenError extends Error {}

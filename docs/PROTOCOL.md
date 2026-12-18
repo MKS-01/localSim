@@ -10,7 +10,7 @@ The contract between the `lsim` proxy (primary) and `lsimd` (rig). Source of tru
 - `lsimd` listens on one concrete IP, never a wildcard: the bridge address, or a
   local-network address only when started with `--lan` (it refuses one otherwise).
 - Every connection is mutual TLS 1.3. Each side trusts only the other's pinned certificate.
-  Pairing (M1) exchanges them; until then the spike pins them by hand.
+  Pairing (M1) exchanges them; until then `lsim pin` swaps them.
 - The browser never connects to `lsimd`. It talks to the `lsim` proxy on `127.0.0.1`,
   which holds the keys and forwards `/api/<path>` to `lsimd`'s `/v1/<path>` and
   `/ws/stream` to `/v1/stream`. Request bodies are capped at 64 KiB, except a build on
@@ -61,6 +61,11 @@ device is `off` until a `boot`. `active` is the device `/v1/stream` shows, or `n
 A foldable also carries `postures`: the ones its hinge sensor defines, from `closed`,
 `half` and `open`. The field is absent on a device that does not fold.
 
+A real phone on a USB cable also appears here, with `kind: "usb"` (absent means an
+emulator) and an `avd` of `usb-` plus 8 hex digits, a hash of its serial: the serial
+itself never leaves the rig. It is `running` when adb has it authorized and `off`
+otherwise, and then `detail` says why in words. `boot` and `stop` on it are refused.
+
 ### `POST /v1/devices/:avd/<action>`
 
 No body, except `install`. Every answer is `{ "ok": boolean, "text": string ≤ 500 }`.
@@ -72,8 +77,31 @@ No body, except `install`. Every answer is `{ "ok": boolean, "text": string ≤ 
 | `select` | Shows a running device on `/v1/stream`; viewers get a `device` message and a key frame | no |
 | `install` | Body: one APK, `Content-Length` required, at most 512 MiB, streamed to a private file, checked for the zip signature, installed with `adb install -r -t`, then deleted | `install` |
 
+`boot` also checks the rig's memory (see `GET /v1/activity`). At the most the rig holds it
+answers `409` and refuses, even with `?confirm=1`, and audits the refusal. Between
+comfortable and the most it answers `409` with `"confirm": true` (an optional field on any
+action answer) and does nothing until the request is repeated with `?confirm=1`.
+
 Refusals: an unknown AVD → `404`; a device in the wrong state → `409`; `install` without
 `Content-Length` → `411`, over the limit → `413`, not a zip → `415`.
+
+### `GET /v1/activity`
+
+What the rig is doing now, for the Activity page, which polls it every 1, 2 or 5 s while
+open. Nothing else polls it. `rig`, then:
+
+- `hardware`: `chip`, `gpuCores`, `p` and `e` (`pct`, `mhz`, `cores`), `gpu` (`pct`,
+  `mhz`), `power` (`cpuW`, `gpuW`, `mediaW`, `totalW`), `tempC`, `fansRpm`. From macmon, which
+  lsimd runs only while someone polls (it stops 6 s after the last request). `null` where
+  macmon is not installed.
+- `memory`: the same `HostMemory` as `/v1/rig`.
+- `capacity`: `running`, `comfortable`, `max` emulators, and the numbers behind them
+  (`footprintBytes`, `baselineBytes`, `reserveBytes`, `devicesBytes`, `totalBytes`). The sum
+  is in `docs/PLAN.md`.
+- `workloads` (at most 32): `id`, `name`, `kind` (`emulator`, `usb`, `build`, `system`),
+  `state`, `memBytes`, `cpuPct` (of one core), `gpuPct`, `stream` (`fps`, `mbps`, only
+  for the device on the stream), `upS`. Only localSim's own workloads are named; everything
+  else on the Mac is one `system` row. No serials, users, paths or process names.
 
 ### `GET /v1/rig`
 

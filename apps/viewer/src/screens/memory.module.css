@@ -136,14 +136,6 @@
   gap: 10px;
 }
 
-.sectionHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
 .label {
   margin: 0;
   font-family: var(--font-display);
@@ -180,15 +172,6 @@
   white-space: nowrap;
 }
 
-.shareCell {
-  width: 32%;
-  min-width: 140px;
-}
-
-.shareCell .bar {
-  height: 8px;
-}
-
 .tagAndroid {
   margin-left: 6px;
   font-size: 11px;
@@ -196,20 +179,6 @@
   border: 1px solid var(--android-50);
   border-radius: 6px;
   padding: 0 6px;
-}
-
-.room {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  font-size: 13px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-}
-
-.room > span:first-child {
-  color: var(--tone);
 }
 
 .ok {

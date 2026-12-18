@@ -1,4 +1,11 @@
-import { type ActionReply, DeviceList, HostMemory, LIMITS, RigStatus } from "@localsim/protocol";
+import {
+  type ActionReply,
+  Activity,
+  DeviceList,
+  HostMemory,
+  LIMITS,
+  RigStatus,
+} from "@localsim/protocol";
 import { useEffect } from "react";
 
 // Everything goes to the lsim proxy on this page's own origin; it holds the rig keys.
@@ -32,13 +39,23 @@ export async function getRig(): Promise<RigStatus> {
   return RigStatus.parse(await (await ask("/api/rig")).json());
 }
 
+export async function getActivity(): Promise<Activity> {
+  return Activity.parse(await (await ask("/api/activity")).json());
+}
+
 export type DeviceAction = "boot" | "stop" | "select";
 
-export async function deviceAction(avd: string, action: DeviceAction): Promise<ActionReply> {
+/** `confirm` repeats a boot that lsimd asked about ("past comfortable: boot anyway?"). */
+export async function deviceAction(
+  avd: string,
+  action: DeviceAction,
+  confirm = false,
+): Promise<ActionReply> {
   try {
-    const res = await fetch(`/api/devices/${encodeURIComponent(avd)}/${action}`, {
-      method: "POST",
-    });
+    const res = await fetch(
+      `/api/devices/${encodeURIComponent(avd)}/${action}${confirm ? "?confirm=1" : ""}`,
+      { method: "POST" },
+    );
     const body = (await res.json().catch(() => null)) as ActionReply | null;
     return body ?? { ok: false, text: `The rig answered ${res.status}.` };
   } catch {

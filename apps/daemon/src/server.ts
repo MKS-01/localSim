@@ -10,10 +10,20 @@ import {
   totalmem,
 } from "node:os";
 import { join } from "node:path";
-import { type DeviceManager, looksLikeApk, type RawFrame } from "@localsim/devices";
+import {
+  bootGuard,
+  capacity as capacityOf,
+  type DeviceManager,
+  footprint,
+  looksLikeApk,
+  OpenError,
+  type RawFrame,
+  type Sampler,
+} from "@localsim/devices";
 import { readHostMemory } from "@localsim/devices/host";
 import {
   type ActionReply,
+  type Activity,
   type AuditRecord,
   AvdName,
   type DeviceList,
@@ -25,6 +35,7 @@ import {
   PROTOCOL_VERSION,
   parseControl,
   type RigStatus,
+  type Workload,
 } from "@localsim/protocol";
 import { fingerprint, type Identity, mtlsServerOptions } from "@localsim/security";
 import type { EncodedFrame } from "@localsim/stream";
@@ -62,6 +73,8 @@ export interface DaemonOptions {
    */
   /** Reads this Mac's memory; tests pass a fake. */
   hostMemory?: () => Promise<HostMemory | null>;
+  /** CPU, GPU and power for the Activity page (macmon). Without it that part is left out. */
+  sampler?: Sampler;
   devices?: {
     manager: DeviceManager;
     /** Turns a device's raw pictures into the stream's H.264. */
@@ -179,7 +192,13 @@ export function createDaemon(opts: DaemonOptions) {
 
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   const reply = (r: ActionReply, status?: number) =>
-    json({ ok: r.ok, text: r.text.slice(0, 500) }, status ?? (r.ok ? 200 : 409));
+    json(
+      { ok: r.ok, text: r.text.slice(0, 500), ...(r.confirm ? { confirm: true } : {}) },
+      status ?? (r.ok ? 200 : 409),
+    );
+  // Bytes and time of the frames sent in the last 2 s, for the Activity page's stream column.
+  let sent: { t: number; n: number }[] = [];
+  const WINDOW_MS = 2000;
 
   function broadcastDevice() {
     if (!opts.devices) return;
@@ -194,6 +213,7 @@ export function createDaemon(opts: DaemonOptions) {
     const mine = generation;
     live = next;
     gop = [];
+    sent = [];
     history = [];
     pending = [];
     for (const ws of viewers) ws.data.needKey = true;
@@ -209,6 +229,9 @@ export function createDaemon(opts: DaemonOptions) {
             captureUs: Date.now() * 1000,
             data: f.annexb,
           });
+          const now = Date.now();
+          sent.push({ t: now, n: f.annexb.byteLength });
+          while (sent[0] && now - sent[0].t > WINDOW_MS) sent.shift();
           if (f.key) gop = [bytes];
           else if (gop.length > 0) gop.push(bytes);
           for (const ws of viewers) sendFrame(ws, f.key, bytes);
@@ -237,6 +260,80 @@ export function createDaemon(opts: DaemonOptions) {
     }
   }
 
+  /** The rig's memory and how many emulators it holds; `avd` sizes the next one. */
+  async function capacityNow(avd?: string) {
+    const mgr = opts.devices?.manager;
+    if (!mgr?.memory) return null;
+    const [memory, mems] = await Promise.all([
+      (opts.hostMemory ?? readHostMemory)(),
+      mgr.memory().catch(() => []),
+    ]);
+    const running = mems.filter((m) => m.running);
+    const runningBytes = running.map((m) => m.usedBytes ?? footprint(m.configuredBytes));
+    const next = avd
+      ? footprint(mems.find((m) => m.avd === avd)?.configuredBytes ?? null)
+      : runningBytes.length > 0
+        ? Math.round(runningBytes.reduce((a, b) => a + b, 0) / runningBytes.length)
+        : footprint(mems[0]?.configuredBytes ?? null);
+    return {
+      memory,
+      capacity: capacityOf({
+        totalBytes: memory?.totalBytes ?? totalmem(),
+        runningBytes,
+        nextBytes: next,
+        pressure: memory?.pressure ?? "normal",
+      }),
+    };
+  }
+
+  async function activity(): Promise<Activity> {
+    const mgr = opts.devices?.manager;
+    const [hardware, cap, rows] = await Promise.all([
+      opts.sampler?.latest().catch(() => null) ?? null,
+      capacityNow(),
+      mgr?.workloads?.().catch(() => []) ?? [],
+    ]);
+    const cutoff = Date.now() - WINDOW_MS;
+    const recent = sent.filter((f) => f.t >= cutoff);
+    const stream = {
+      fps: Math.round((recent.length / (WINDOW_MS / 1000)) * 10) / 10,
+      mbps:
+        Math.round(((recent.reduce((a, f) => a + f.n, 0) * 8) / (WINDOW_MS / 1000) / 1e6) * 10) /
+        10,
+    };
+    const workloads: Workload[] = rows.map((r) => ({
+      ...r,
+      stream: live.avd === r.id ? stream : null,
+    }));
+    // Everything that is not a device: macOS, lsimd, adb. One row, so no process is named.
+    const used = cap?.memory
+      ? cap.memory.appBytes + cap.memory.wiredBytes + cap.memory.compressedBytes
+      : null;
+    const devicesMem = rows.reduce((a, r) => a + r.memBytes, 0);
+    const cpuTotal = hardware
+      ? hardware.p.pct * hardware.p.cores + hardware.e.pct * hardware.e.cores
+      : null;
+    const devicesCpu = rows.reduce((a, r) => a + (r.cpuPct ?? 0), 0);
+    workloads.push({
+      id: "system",
+      name: "everything else",
+      kind: "system",
+      state: "running",
+      memBytes: used === null ? 0 : Math.max(0, used - devicesMem),
+      cpuPct: cpuTotal === null ? null : Math.round(Math.max(0, cpuTotal - devicesCpu)),
+      gpuPct: hardware ? Math.round(hardware.gpu.pct) : null,
+      stream: null,
+      upS: null,
+    });
+    return {
+      rig: opts.rig,
+      hardware,
+      memory: cap?.memory ?? null,
+      capacity: cap?.capacity ?? null,
+      workloads: workloads.slice(0, 32),
+    };
+  }
+
   async function deviceAction(req: Request & { params: { avd: string; action: string } }) {
     const mgr = opts.devices?.manager;
     if (!mgr) return json({ ok: false, text: "This rig has no device manager." }, 404);
@@ -247,6 +344,23 @@ export function createDaemon(opts: DaemonOptions) {
     if (!device) return json({ ok: false, text: `No device named ${avd} on this rig.` }, 404);
 
     if (action === "boot") {
+      // Memory is the limit that hangs a rig, so the guard lives here, not in the viewer.
+      const cap = device.kind === "usb" ? null : (await capacityNow(avd))?.capacity;
+      const guard = cap ? bootGuard(cap) : "ok";
+      if (cap && guard === "refuse") {
+        opts.audit?.({ action: "device.boot", target: `${avd} (refused: full)`, ok: false });
+        return reply({
+          ok: false,
+          text: `${opts.rig} is full: ${cap.running} of ${cap.max}. Stop a device first, or pick a smaller one.`,
+        });
+      }
+      if (cap && guard === "warn" && new URL(req.url).searchParams.get("confirm") !== "1") {
+        return reply({
+          ok: false,
+          confirm: true,
+          text: `${cap.running} running, ${cap.comfortable} is comfortable and ${cap.max} is the most. Booting ${device.name} leaves less than a build needs. Boot anyway?`,
+        });
+      }
       const r = await mgr.boot(avd);
       opts.audit?.({ action: "device.boot", target: avd, ok: r.ok });
       return reply(r);
@@ -259,11 +373,16 @@ export function createDaemon(opts: DaemonOptions) {
     }
     if (action === "select") {
       if (live.avd === avd) return reply({ ok: true, text: `Showing ${device.name}.` });
-      const session = await mgr.open(avd).catch(() => null);
-      if (!session) return reply({ ok: false, text: `${device.name} is not running.` });
+      let why = "";
+      const session = await mgr.open(avd).catch((e) => {
+        why = e instanceof OpenError ? e.message : "";
+        return null;
+      });
+      if (!session) return reply({ ok: false, text: why || `${device.name} is not running.` });
       attach({
         avd,
-        video: opts.devices?.encode(session.pictures),
+        video:
+          session.video ?? (session.pictures ? opts.devices?.encode(session.pictures) : undefined),
         logs: session.logs,
         input: session.input,
         actions: session.actions,
@@ -361,6 +480,7 @@ export function createDaemon(opts: DaemonOptions) {
     routes: {
       "/v1/hello": { GET: () => Response.json(hello) },
       "/v1/rig": { GET: async () => json(await rigStatus()) },
+      "/v1/activity": { GET: async () => json(await activity()) },
       "/v1/devices": {
         GET: async () => {
           const devices = (await opts.devices?.manager.list()) ?? [];

@@ -6,6 +6,9 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "dependencies": {
+    "@localsim/stream": "workspace:*"
+  },
   "scripts": {
     "check": "tsc --noEmit -p ."
   }

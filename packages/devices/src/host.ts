@@ -67,3 +67,38 @@ export async function residentBytes(pids: readonly number[]): Promise<Map<number
       .map(([pid, kb]) => [pid as number, (kb as number) * 1024]),
   );
 }
+
+/** ps's elapsed time, [[dd-]hh:]mm:ss, in seconds. */
+export function parseEtime(t: string): number | null {
+  const m = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/.exec(t);
+  if (!m) return null;
+  const [, d, h, mi, se] = m.map((x) => Number(x ?? 0));
+  return (d ?? 0) * 86400 + (h ?? 0) * 3600 + (mi ?? 0) * 60 + (se ?? 0);
+}
+
+export interface ProcessStat {
+  rssBytes: number;
+  /** Percent of one core. */
+  cpuPct: number;
+  upS: number | null;
+}
+
+/** Memory, CPU and uptime of each pid; pids that are gone are left out. */
+export async function processStats(pids: readonly number[]): Promise<Map<number, ProcessStat>> {
+  const ok = pids.filter((p) => Number.isInteger(p) && p > 0);
+  if (ok.length === 0) return new Map();
+  const text = await out(["/bin/ps", "-o", "pid=,rss=,pcpu=,etime=", "-p", ok.join(",")]).catch(
+    () => "",
+  );
+  const stats = new Map<number, ProcessStat>();
+  for (const line of text.trim().split("\n")) {
+    const [pid, kb, cpu, etime] = line.trim().split(/\s+/);
+    if (!Number.isInteger(Number(pid)) || !Number.isFinite(Number(kb))) continue;
+    stats.set(Number(pid), {
+      rssBytes: Number(kb) * 1024,
+      cpuPct: Number(cpu) || 0,
+      upS: parseEtime(etime ?? ""),
+    });
+  }
+  return stats;
+}
