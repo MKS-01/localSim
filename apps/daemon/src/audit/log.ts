@@ -15,7 +15,7 @@ export interface AuditEntry {
   action: string;
   target: string;
   ok: boolean;
-  /** The pinned primary that asked, by callsign, when it said. */
+  /** The pinned Mac that asked, by callsign, when it said. */
   by?: string;
 }
 

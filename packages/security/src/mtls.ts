@@ -32,7 +32,7 @@ export function mtlsServerOptions(self: Identity, pinnedPeers: readonly string[]
   };
 }
 
-/** Client TLS options for the primary: present our identity, trust only the pinned rig. */
+/** Client TLS options for a Mac: present our identity, trust only the pinned rig. */
 export function mtlsClientOptions(self: Identity, pinnedRig: string): TLSOptions {
   return {
     key: self.key,

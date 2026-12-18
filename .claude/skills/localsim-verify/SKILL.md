@@ -18,7 +18,7 @@ reason). Never imply a skipped tier passed.
 3. **Swift helper:** `make helper`, only when `native/` changed.
 4. **Run it (manual handoff):** anything touching a device, the link or the stream runs
    on the rig. Deploy, start it, then stop and tell the user exactly what to open on the
-   primary and what they should see. Never drive the rig's devices blind.
+   Mac and what they should see. Never drive the rig's devices blind.
    Two Macs on one rig is the same kind of handoff: `lsim rig deploy --lan`, then say what to
    see. Each Mac opens a different device and both stay live; both opening the same device
    shows VIEW ONLY on the network Mac; `lsim pin` on a third Mac is refused; the audit log

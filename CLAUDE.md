@@ -2,7 +2,7 @@
 
 Open-source (Apache-2.0) tool that turns a spare Mac (**the rig**) into an emulator,
 simulator and build machine, driven live from a browser on the main Mac
-(**the primary**). Decisions and the roadmap are in `docs/PLAN.md`. The plan
+(**the Mac**). Decisions and the roadmap are in `docs/PLAN.md`. The plan
 canvas (brief, architecture, wireframes) is at
 https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa.
 
@@ -14,27 +14,27 @@ list's one home; what is still to come is in its "Roadmap" and `docs/PLAN.md`. T
 
 | Role    | Machine                   | Runs                                                               |
 | ------- | ------------------------- | ------------------------------------------------------------------ |
-| Primary | M5 Pro, 48 GB             | `lsim` CLI, the browser viewer, the user's dev server (Metro etc.) |
+| Mac     | M5 Pro, 48 GB             | `lsim` CLI, the browser viewer, the user's dev server (Metro etc.) |
 | Rig     | MacBook Pro M1 Pro, 32 GB | `lsimd`, emulators, simulators, builds                             |
 
 - Link: Thunderbolt Bridge (plain IP) by default; the local network (Wi-Fi, Ethernet) is
   an opt-in (`--lan` on `lsim pin` and `lsim rig deploy`) on the same code path, so never
   write code that assumes Thunderbolt. `HostName` in `~/.ssh/config` picks the address.
-- One rig serves two Macs by default (`--max-primaries`, `LSIM_MAX_PRIMARIES`; one constant,
-  `DEFAULT_MAX_PRIMARIES`). Each is pinned under its own name (`lsim pin --as`, one
+- One rig serves two Macs by default (`--max-macs`, `LSIM_MAX_MACS`; one constant,
+  `DEFAULT_MAX_MACS`). Each is pinned under its own name (`lsim pin --as`, one
   `peers/<name>.crt` on the rig), and with `--lan` `lsimd` opens one listener per address the
   rig's certificate names and announces itself over Bonjour. `lsim pin` only ever adds addresses
   to that certificate. Each viewer picks its own device; on a shared one the Mac on the cable
   drives and the rest watch (`lsimd` enforces it). Whatever `lsim scan` hears is untrusted:
   it finds an address, and the pinned keys decide who gets in.
-- This session runs on the primary. Anything for the rig goes there by rsync/ssh (the
+- This session runs on the Mac. Anything for the rig goes there by rsync/ssh (the
   rig's hostname gets fixed in M0). Never assume a command ran on the rig because it
   ran here.
 
 ## Layout (target)
 
 ```
-apps/cli/              lsim: Bun + Ink, compiled to ~/.local/bin/lsim (primary)
+apps/cli/              lsim: Bun + Ink, compiled to ~/.local/bin/lsim (the Mac)
   src/commands/        one file per command: pair, scan, doctor, rig, devices, open, run, build, tunnel, adb, logs
   src/proxy/           loopback proxy for the viewer: holds the rig keys, Host/Origin checks, session cookie
 apps/daemon/           lsimd: Bun.serve, mTLS-only (rig)
@@ -137,6 +137,7 @@ the code it runs lands, and keep every line here runnable.
 
 - `localsim-verify`: the verify recipe in tiers, including the security refusal tests and the latency handoff
 - `localsim-design-system`: tokens and the platform-pair colour rules
+- `localsim-docs`: which file owns which fact, the README's house style, and the checks after a change
 - `rig-ops`: reaching the rig, automated vs manual setup, deploys, macOS traps (openrsync, `_lsim`)
 
 ## Verification

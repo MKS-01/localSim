@@ -108,7 +108,7 @@ describe("several addresses", () => {
 });
 
 describe("lsimd", () => {
-  test("says hello to the pinned primary", async () => {
+  test("says hello to the pinned Mac", async () => {
     const res = await fetch(`${base}/v1/hello`, { tls: tls() });
     expect(await res.json()).toEqual({
       protocol: 1,
@@ -118,7 +118,7 @@ describe("lsimd", () => {
     });
   });
 
-  test("refuses a primary that never paired", async () => {
+  test("refuses a Mac that never paired", async () => {
     const bravo = ids.make("bravo");
     const res = await fetch(`${base}/v1/hello`, { tls: mtlsClientOptions(bravo, rig.cert) }).catch(
       () => null,

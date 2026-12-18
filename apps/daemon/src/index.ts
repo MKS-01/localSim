@@ -12,7 +12,7 @@ import {
   usbDevices,
 } from "@localsim/devices";
 import { advertise } from "@localsim/link";
-import { DEFAULT_MAX_PRIMARIES } from "@localsim/security";
+import { DEFAULT_MAX_MACS } from "@localsim/security";
 import {
   encoderArgs,
   encodeSized,
@@ -29,7 +29,9 @@ const { values } = parseArgs({
     // Repeat for each address: the cable's, and with --lan the rig's network ones.
     bind: { type: "string", multiple: true },
     // One rig and two Macs by default; raise it to serve more.
-    "max-primaries": { type: "string", default: String(DEFAULT_MAX_PRIMARIES) },
+    "max-macs": { type: "string", default: String(DEFAULT_MAX_MACS) },
+    // The old name for --max-macs, still accepted.
+    "max-primaries": { type: "string" },
     // Opt-in: listen on local-network addresses (Wi-Fi, Ethernet), not only the cable.
     lan: { type: "boolean", default: false },
     port: { type: "string", default: "7412" },
@@ -87,7 +89,7 @@ const server = createDaemon({
     cert: readFileSync(join(values.home, "identity.crt"), "utf8"),
   },
   pinnedPeers,
-  maxPrimaries: Number(values["max-primaries"]),
+  maxMacs: Number(values["max-primaries"] ?? values["max-macs"]),
   peerNames: peerFiles.map((f) => f.slice(0, -".crt".length)),
   rig: values.rig,
   version: "0.0.0-m0",

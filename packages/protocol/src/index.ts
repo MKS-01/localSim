@@ -81,7 +81,7 @@ export const AuditRecord = z.strictObject({
   action: z.string().max(32),
   target: z.string().max(200),
   ok: z.boolean(),
-  /** Which pinned primary asked, by callsign; absent for older entries. */
+  /** Which pinned Mac asked, by callsign; absent for older entries. */
   by: z.string().max(32).optional(),
 });
 export type AuditRecord = z.infer<typeof AuditRecord>;
@@ -233,7 +233,7 @@ export const LogLine = z.strictObject({
   msg: z.string().max(LIMITS.logMessageChars),
 });
 export type LogLine = z.infer<typeof LogLine>;
-/** A batch of device log lines, rig -> primary. */
+/** A batch of device log lines, rig -> Mac. */
 const Log = z.strictObject({
   type: z.literal("log"),
   lines: z.array(LogLine).max(LIMITS.logLinesPerMessage),
@@ -270,13 +270,13 @@ const AppAction = z.strictObject({
   action: z.enum(["launch", "stop", "clear", "uninstall"]),
   package: PackageName,
 });
-/** Something the user should see, rig -> primary: an action's result or a failure. */
+/** Something the user should see, rig -> Mac: an action's result or a failure. */
 const Notice = z.strictObject({
   type: z.literal("notice"),
   level: z.enum(["info", "error"]),
   text: z.string().max(500),
 });
-/** Which device the stream now shows, rig -> primary; null when it shows none. */
+/** Which device the stream now shows, rig -> Mac; null when it shows none. */
 const ActiveDevice = z.strictObject({
   type: z.literal("device"),
   avd: AvdName.nullable(),
@@ -288,7 +288,7 @@ const SelectDevice = z.strictObject({
   avd: AvdName.nullable(),
 });
 /**
- * Whether this connection may drive the device it shows, rig -> primary. A Mac on the cable
+ * Whether this connection may drive the device it shows, rig -> Mac. A Mac on the cable
  * drives a device before a Mac on the network does; the others watch. Sent when it changes.
  */
 const Drive = z.strictObject({
@@ -333,7 +333,7 @@ export function parseControl(raw: string | ArrayBuffer | Uint8Array): ParseResul
 }
 
 /**
- * Binary video frame on /v1/stream, rig -> primary:
+ * Binary video frame on /v1/stream, rig -> Mac:
  *   byte 0     kind (1 = video)
  *   byte 1     flags (bit 0 = key frame: decodable on its own, carries SPS/PPS)
  *   bytes 2-9  capture time on the rig, microseconds since the Unix epoch, big-endian u64

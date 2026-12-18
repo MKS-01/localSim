@@ -69,7 +69,7 @@ function nextNotice(ws: WebSocket) {
   });
 }
 
-test("an action runs, answers with a notice, and is audited by the primary's name", async () => {
+test("an action runs, answers with a notice, and is audited by the Mac's name", async () => {
   const ws = await open(withActions.port, "alpha");
   const ok = nextNotice(ws);
   ws.send(JSON.stringify({ type: "app", action: "uninstall", package: "dev.localsim.movieshelf" }));

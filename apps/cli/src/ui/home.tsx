@@ -15,12 +15,12 @@ export const COMMANDS = [
   },
   {
     name: "pin",
-    args: "[--rig <ssh-alias>] [--lan] [--as <name>] [--max-primaries <n>]",
+    args: "[--rig <ssh-alias>] [--lan] [--as <name>] [--max-macs <n>]",
     desc: "pin this Mac and the rig (--lan: network too; --as: name this Mac)",
   },
   {
     name: "rig deploy",
-    args: "[--source test-pattern|emulator] [--lan] [--max-primaries <n>]",
+    args: "[--source test-pattern|emulator] [--lan] [--max-macs <n>]",
     desc: "copy lsimd to the rig and start it",
   },
 ] as const;

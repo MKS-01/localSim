@@ -38,7 +38,7 @@ import {
   type Workload,
 } from "@localsim/protocol";
 import {
-  DEFAULT_MAX_PRIMARIES,
+  DEFAULT_MAX_MACS,
   fingerprint,
   type Identity,
   mtlsServerOptions,
@@ -58,9 +58,9 @@ export interface DaemonOptions {
   lan?: boolean;
   port: number;
   identity: Identity;
-  /** Certificates of paired primaries. */
+  /** Certificates of paired Macs. */
   pinnedPeers: readonly string[];
-  /** Callsign shown to the primary, e.g. rig-alpha. Never the hostname. */
+  /** Callsign shown to the Mac, e.g. rig-alpha. Never the hostname. */
   rig: string;
   version: string;
   /** Encoded frames to send to every viewer on /v1/stream. */
@@ -94,8 +94,8 @@ export interface DaemonOptions {
   /** How a listener's address reaches the rig; tests set it, the default reads the interfaces. */
   linkOf?: (bind: string) => Link;
   /** Most Macs one rig serves (default 2). More pinned certificates than this stop the daemon. */
-  maxPrimaries?: number;
-  /** Names of pinnedPeers, by index (callsigns such as "primary"). Also the names a primary may sign its requests with. */
+  maxMacs?: number;
+  /** Names of pinnedPeers, by index (callsigns such as "mac-bravo"). Also the names a Mac may sign its requests with. */
   peerNames?: readonly string[];
   /** What the stream shows, for /v1/rig: "emulator", "test-pattern". */
   source?: string;
@@ -164,7 +164,7 @@ export function assertSingleInterface(bind: string): void {
 interface Viewer {
   /** True until this viewer gets a key frame: inter frames are useless without one. */
   needKey: boolean;
-  /** Which pinned primary opened this viewer, when it said (see peerOf). */
+  /** Which pinned Mac opened this viewer, when it said (see peerOf). */
   by?: string | undefined;
   /** How this viewer reached the rig: a Mac on the cable drives before one on the network. */
   via?: Link | undefined;
@@ -232,13 +232,13 @@ export function createDaemon(opts: DaemonOptions) {
     assertSingleInterface(bind);
     assertLinkAllowed(bind, opts.lan ?? false);
   }
-  const maxPrimaries = opts.maxPrimaries ?? DEFAULT_MAX_PRIMARIES;
-  if (opts.pinnedPeers.length > maxPrimaries) {
+  const maxMacs = opts.maxMacs ?? DEFAULT_MAX_MACS;
+  if (opts.pinnedPeers.length > maxMacs) {
     throw new Error(
-      `lsimd: ${opts.pinnedPeers.length} Macs are pinned but this rig serves ${maxPrimaries}; raise it with --max-primaries or unpin one`,
+      `lsimd: ${opts.pinnedPeers.length} Macs are pinned but this rig serves ${maxMacs}; raise it with --max-macs or unpin one`,
     );
   }
-  // A primary names itself so the audit log can say which Mac acted. It is a label from a
+  // A Mac names itself so the audit log can say which Mac acted. It is a label from a
   // peer that already passed mutual TLS, not a second proof of who it is.
   const peerNames = new Set(opts.peerNames ?? []);
   const peerOf = (req: Request) => {
@@ -769,7 +769,7 @@ export function createDaemon(opts: DaemonOptions) {
             m.type === "device" ||
             m.type === "drive"
           ) {
-            ws.close(1008, `${m.type} is rig -> primary only`);
+            ws.close(1008, `${m.type} is rig -> Mac only`);
           }
         },
       },

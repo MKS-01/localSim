@@ -1,39 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="270" viewBox="0 0 880 270" role="img" aria-label="The browser tab on your main Mac talks to the lsim proxy on 127.0.0.1. The proxy reaches lsimd on the rig over mutual TLS. lsimd runs the Android emulator today, with the iOS simulator and builds planned.">
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="408" viewBox="0 0 900 408" role="img" aria-label="Two Macs reach one rig. The cable Mac and the network Mac each run a browser tab and an lsim proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches lsimd on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi or Ethernet, found with lsim scan. lsimd runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators and a real phone on USB, shows activity from macmon, and guards memory.">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 1L9 5L0 9z" fill="#4da3ff"/>
     </marker>
   </defs>
-  <style>text{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;fill:#f0f0f0}.d{fill:#808080}.t{fill:#b0b0b0}.h{font-size:13px;font-weight:600}</style>
-  <rect width="880" height="270" rx="8" fill="#0a0a0a"/>
+  <style>text{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;fill:#f0f0f0}.d{fill:#808080}.t{fill:#b0b0b0}.h{font-size:13px;font-weight:600}.b{fill:#4da3ff}.g{fill:#3ddc84}.e{text-anchor:end}.m{text-anchor:middle}</style>
+  <rect width="900" height="408" rx="8" fill="#0a0a0a"/>
 
-  <rect x="24" y="24" width="296" height="222" rx="8" fill="#121212" stroke="#232323"/>
-  <text class="h" x="44" y="52">Primary</text><text class="d" x="112" y="52">your main Mac</text>
-  <rect x="44" y="72" width="256" height="62" rx="6" fill="none" stroke="#232323"/>
-  <text x="58" y="96">Browser tab: the viewer</text>
-  <text class="d" x="58" y="116">live screen, taps, keys, logs</text>
-  <rect x="44" y="150" width="256" height="76" rx="6" fill="none" stroke="#4da3ff"/>
-  <text x="58" y="174" style="fill:#4da3ff">lsim</text>
-  <text class="t" x="58" y="194">proxy on 127.0.0.1</text>
-  <text class="d" x="58" y="212">holds the keys, checks Origin</text>
+  <!-- Cable Mac -->
+  <rect x="24" y="24" width="280" height="172" rx="8" fill="#121212" stroke="#232323"/>
+  <text class="h" x="44" y="52">Cable Mac</text><text class="d" x="132" y="52">drives first</text>
+  <rect x="44" y="68" width="240" height="46" rx="6" fill="none" stroke="#232323"/>
+  <text x="58" y="88">Browser tab: the viewer</text>
+  <text class="d" x="58" y="105">its own device, live screen</text>
+  <rect x="44" y="124" width="240" height="56" rx="6" fill="none" stroke="#4da3ff"/>
+  <text class="b" x="58" y="142">lsim</text>
+  <text class="t" x="58" y="158">proxy on 127.0.0.1</text>
+  <text class="d" x="58" y="172">holds this Mac's key</text>
 
-  <line x1="332" y1="124" x2="548" y2="124" stroke="#4da3ff" stroke-width="1.5" marker-end="url(#a)"/>
-  <line x1="548" y1="176" x2="332" y2="176" stroke="#4da3ff" stroke-width="1.5" marker-end="url(#a)"/>
-  <text class="t" x="440" y="112" text-anchor="middle">taps, keys, installs</text>
-  <text class="t" x="440" y="198" text-anchor="middle">H.264 video, logs</text>
-  <text class="d" x="440" y="145" text-anchor="middle">mutual TLS 1.3</text>
-  <text class="d" x="440" y="162" text-anchor="middle">keys pinned</text>
-  <text class="d" x="440" y="232" text-anchor="middle">Thunderbolt 4 or same network</text>
+  <!-- Network Mac -->
+  <rect x="24" y="212" width="280" height="172" rx="8" fill="#121212" stroke="#232323"/>
+  <text class="h" x="44" y="240">Network Mac</text><text class="d" x="148" y="240">Wi-Fi or Ethernet</text>
+  <rect x="44" y="256" width="240" height="46" rx="6" fill="none" stroke="#232323"/>
+  <text x="58" y="276">Browser tab: the viewer</text>
+  <text class="d" x="58" y="293">own device, or view only</text>
+  <rect x="44" y="312" width="240" height="56" rx="6" fill="none" stroke="#4da3ff"/>
+  <text class="b" x="58" y="330">lsim</text>
+  <text class="t" x="58" y="346">proxy on 127.0.0.1</text>
+  <text class="d" x="58" y="360">holds this Mac's key</text>
 
-  <rect x="560" y="24" width="296" height="222" rx="8" fill="#121212" stroke="#232323"/>
-  <text class="h" x="580" y="52">Rig</text><text class="d" x="620" y="52">the spare Mac</text>
-  <rect x="580" y="72" width="256" height="62" rx="6" fill="none" stroke="#4da3ff"/>
-  <text x="594" y="96" style="fill:#4da3ff">lsimd</text>
-  <text class="t" x="594" y="116">runs as _lsim, mTLS only</text>
-  <rect x="580" y="150" width="256" height="24" rx="6" fill="none" stroke="#3ddc84"/>
-  <text x="594" y="166" style="fill:#3ddc84">android emulator</text><text class="d" text-anchor="end" x="822" y="166">works</text>
-  <rect x="580" y="182" width="256" height="24" rx="6" fill="none" stroke="#232323"/>
-  <text class="d" x="594" y="198">iOS simulator</text><text class="d" text-anchor="end" x="822" y="198">M3</text>
-  <rect x="580" y="214" width="256" height="24" rx="6" fill="none" stroke="#232323"/>
-  <text class="d" x="594" y="230">builds from lsim.toml</text><text class="d" text-anchor="end" x="822" y="230">M2</text>
+  <!-- Cable link -->
+  <line x1="316" y1="96" x2="588" y2="96" stroke="#4da3ff" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="588" y1="136" x2="316" y2="136" stroke="#4da3ff" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="t m" x="452" y="84">taps, keys, installs</text>
+  <text class="d m" x="452" y="120">mutual TLS 1.3 · keys pinned</text>
+  <text class="t m" x="452" y="156">H.264 video, logs</text>
+  <text class="d m" x="452" y="180">Thunderbolt 4</text>
+
+  <!-- Network link -->
+  <text class="d m" x="452" y="236">lsim scan finds the rig (Bonjour)</text>
+  <line x1="316" y1="284" x2="588" y2="284" stroke="#4da3ff" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <line x1="588" y1="324" x2="316" y2="324" stroke="#4da3ff" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <text class="t m" x="452" y="272">taps, keys, installs</text>
+  <text class="d m" x="452" y="308">mutual TLS 1.3 · keys pinned</text>
+  <text class="t m" x="452" y="344">H.264 video, logs</text>
+  <text class="d m" x="452" y="368">Wi-Fi or Ethernet · --lan</text>
+
+  <!-- Rig -->
+  <rect x="596" y="24" width="280" height="360" rx="8" fill="#121212" stroke="#232323"/>
+  <text class="h" x="616" y="52">Rig</text><text class="d" x="656" y="52">the spare Mac</text>
+  <rect x="616" y="68" width="240" height="112" rx="6" fill="none" stroke="#4da3ff"/>
+  <text class="b" x="630" y="90">lsimd</text>
+  <text class="t" x="630" y="110">runs as _lsim, mTLS only</text>
+  <text class="t" x="630" y="128">one listener per address</text>
+  <text class="t" x="630" y="146">each Mac picks its device</text>
+  <text class="t" x="630" y="164">audit log: which Mac acted</text>
+
+  <text class="d" x="616" y="204">devices and activity</text>
+  <rect x="616" y="214" width="240" height="24" rx="6" fill="none" stroke="#3ddc84"/>
+  <text class="g" x="630" y="230">android emulators</text><text class="d e" x="842" y="230">works</text>
+  <rect x="616" y="246" width="240" height="24" rx="6" fill="none" stroke="#3ddc84"/>
+  <text class="g" x="630" y="262">real phone on USB</text><text class="d e" x="842" y="262">early</text>
+  <rect x="616" y="278" width="240" height="24" rx="6" fill="none" stroke="#232323"/>
+  <text class="t" x="630" y="294">activity</text><text class="d e" x="842" y="294">CPU GPU RAM power</text>
+  <rect x="616" y="310" width="240" height="24" rx="6" fill="none" stroke="#232323"/>
+  <text class="t" x="630" y="326">memory guard</text><text class="d e" x="842" y="326">asks, refuses</text>
+  <rect x="616" y="342" width="240" height="24" rx="6" fill="none" stroke="#232323"/>
+  <text class="t" x="630" y="358">Bonjour announce</text><text class="d e" x="842" y="358">--lan</text>
 </svg>

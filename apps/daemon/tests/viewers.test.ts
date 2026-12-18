@@ -146,13 +146,13 @@ test("a Mac on the cable drives a shared device; one on the network watches", as
 });
 
 test("a rig pinned to more Macs than it is set to serve will not start", () => {
-  const start = (maxPrimaries?: number) =>
+  const start = (maxMacs?: number) =>
     createDaemon({
       ...common,
       bind: "127.0.0.1",
       port: 0,
       pinnedPeers: [alpha.cert, bravo.cert],
-      ...(maxPrimaries ? { maxPrimaries } : {}),
+      ...(maxMacs ? { maxMacs } : {}),
     });
   expect(() => start(1)).toThrow(/serves 1/);
   start().stop(true); // two Macs is what a rig serves by default

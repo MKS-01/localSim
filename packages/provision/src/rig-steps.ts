@@ -23,7 +23,7 @@ export interface RigConfig {
   systemImage: string;
 }
 
-// Play Store variant: no adb root, but matches what a primary usually has, so it can be
+// Play Store variant: no adb root, but matches what a Mac usually has, so it can be
 // copied over the bridge in seconds instead of downloaded on the rig.
 export const DEFAULT_SYSTEM_IMAGE = "system-images;android-36;google_apis_playstore;arm64-v8a";
 
@@ -150,7 +150,7 @@ export function rigSteps(cfg: RigConfig): Step[] {
       fix: {
         kind: "manual",
         instructions: [
-          "The licences are legal terms, so you accept them yourself. From the primary:",
+          "The licences are legal terms, so you accept them yourself. From your Mac:",
           `  ${ssh(sdkmanager("--licenses"))}`,
           "Read each one and answer y.",
         ],

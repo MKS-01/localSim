@@ -52,7 +52,7 @@ beforeAll(async () => {
   proxy = createProxy({
     port: 0,
     rig: { url: `https://127.0.0.1:${rig.port}`, tls: mtlsClientOptions(alpha, rigId.cert) },
-    as: "primary-bravo",
+    as: "mac-bravo",
     assets: (path) =>
       path === "/"
         ? new Response("<!doctype html><title>viewer</title>", {
@@ -164,7 +164,7 @@ describe("forwarding to the rig", () => {
     const res = await get("/api/hello", { origin });
     expect(res.status).toBe(200);
     // The rig is told which Mac is asking, on a request and on the stream.
-    expect(await res.json()).toEqual({ rig: "rig-alpha", from: "primary-bravo" });
+    expect(await res.json()).toEqual({ rig: "rig-alpha", from: "mac-bravo" });
   });
 
   test("refuses an oversized body, except a build on the install path", async () => {
@@ -219,7 +219,7 @@ describe("stream WebSocket", () => {
     });
     ws.send(JSON.stringify({ type: "ping", id: 42 }));
     expect(JSON.parse(await reply)).toEqual({ type: "pong", id: 42 });
-    expect(streamFrom).toBe("primary-bravo");
+    expect(streamFrom).toBe("mac-bravo");
     ws.close();
   });
 

@@ -1,18 +1,18 @@
 ---
 name: rig-ops
-description: Working with the two Macs (primary M5 Pro, rig M1 Pro over a Thunderbolt Bridge): reaching the rig, what lsim rig setup automates versus the manual once-only steps, deploying lsimd, and macOS traps (openrsync, sleep, the _lsim user). Use before running anything on the rig, provisioning it, or debugging the link.
+description: Working with the two Macs (Mac M5 Pro, rig M1 Pro over a Thunderbolt Bridge): reaching the rig, what lsim rig setup automates versus the manual once-only steps, deploying lsimd, and macOS traps (openrsync, sleep, the _lsim user). Use before running anything on the rig, provisioning it, or debugging the link.
 ---
 
 # Rig operations
 
-This session runs on the **primary**. A command run here did not run on the rig.
+This session runs on the **Mac**. A command run here did not run on the rig.
 
 ## Reaching the rig
 
 - Link: Thunderbolt Bridge (`bridge0`), static IPv4 with no router: rig `10.0.0.1/24`,
-  primary `10.0.0.2/24`. Reach it as `ssh rig-alpha` (an alias in the user's
+  Mac `10.0.0.2/24`. Reach it as `ssh rig-alpha` (an alias in the user's
   `~/.ssh/config`; key passphrase lives in the macOS Keychain). Plain `ssh` from the
-  primary runs on the rig with a minimal PATH: prefix `/opt/homebrew/bin`.
+  Mac runs on the rig with a minimal PATH: prefix `/opt/homebrew/bin`.
 - If `10.0.0.1` stops answering, check the rig's bridge address first
   (`ifconfig bridge0`): macOS can drop back to a `169.254.x.x` link-local address,
   and the two subnets then can't reach each other.
@@ -21,7 +21,7 @@ This session runs on the **primary**. A command run here did not run on the rig.
   spikes (60–300 ms every other packet, measured) come from AWDL (AirDrop, Sidecar)
   hopping the radio; Ethernet avoids it. lsimd refuses a non-bridge address without
   `--lan`, and logs no network IPs.
-- Two Macs on one rig (default limit 2; `--max-primaries`): the second Mac runs
+- Two Macs on one rig (default limit 2; `--max-macs`): the second Mac runs
   `lsim scan --write` to find the rig over Bonjour and add it to its ssh config (callsigns
   only on screen, never an address), gets its SSH key onto the rig with
   `scripts/rig-bootstrap.sh rig "<key>"`, then `lsim pin --lan --as <its own name>`. The first

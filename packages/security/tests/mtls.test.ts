@@ -15,7 +15,7 @@ const ids = testIdentities();
 const makeIdentity = ids.make;
 
 let rig: Identity;
-let alpha: Identity; // the paired primary
+let alpha: Identity; // the paired Mac
 let bravo: Identity; // a machine that never paired
 let server: ReturnType<typeof Bun.serve>;
 

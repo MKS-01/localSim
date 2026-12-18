@@ -117,7 +117,7 @@ export function RigsScreen({ visible }: { visible: boolean }) {
               <div className={m.row}>
                 <MemoryCard
                   title="This Mac"
-                  subtitle="primary · runs lsim and this page"
+                  subtitle="runs lsim and this page"
                   memory={host?.memory ?? null}
                   cpu={host?.cpu ?? null}
                 />

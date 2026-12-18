@@ -1,16 +1,16 @@
 #!/bin/bash
 # localSim bootstrap: run once AT EACH MAC, before anything can reach the rig over SSH.
-# Everything after this runs from the primary with `lsim rig setup`.
+# Everything after this runs from your Mac with `lsim rig setup`.
 #
-#   On the rig:      bash rig-bootstrap.sh rig "<the primary's public key line>"
-#   On the primary:  bash rig-bootstrap.sh primary
+#   On the rig:      bash rig-bootstrap.sh rig "<your Mac's public key line>"
+#   On your Mac:     bash rig-bootstrap.sh mac
 #
-# Get the primary's key line with:  cat ~/.ssh/id_ed25519.pub
+# Get your Mac's key line with:  cat ~/.ssh/id_ed25519.pub
 # Safe to run again: it only changes what is not already set.
 set -euo pipefail
 
 RIG_IP="${LSIM_RIG_IP:-10.0.0.1}"
-PRIMARY_IP="${LSIM_PRIMARY_IP:-10.0.0.2}"
+MAC_IP="${LSIM_MAC_IP:-${LSIM_PRIMARY_IP:-10.0.0.2}}"
 MASK="255.255.255.0"
 
 usage() {
@@ -20,8 +20,8 @@ usage() {
 
 ROLE="${1:-}"
 case "$ROLE" in
-  rig) SELF_IP="$RIG_IP"; PEER_IP="$PRIMARY_IP" ;;
-  primary) SELF_IP="$PRIMARY_IP"; PEER_IP="$RIG_IP" ;;
+  rig) SELF_IP="$RIG_IP"; PEER_IP="$MAC_IP" ;;
+  mac | primary) SELF_IP="$MAC_IP"; PEER_IP="$RIG_IP" ;;
   *) usage ;;
 esac
 
@@ -61,9 +61,9 @@ ifconfig bridge0 | grep "inet " || echo "   bridge0 has no IPv4 address: is the 
 
 if [ "$ROLE" = "rig" ]; then
   KEY="${2:-}"
-  step "Primary's SSH key"
+  step "Your Mac's SSH key"
   if [ -z "$KEY" ]; then
-    echo "   Missing: pass the primary's public key line as the second argument."
+    echo "   Missing: pass your Mac's public key line as the second argument."
     exit 1
   fi
   # Keep only "type base64" so no email or hostname from the key's comment is stored.
@@ -78,7 +78,7 @@ if [ "$ROLE" = "rig" ]; then
   if grep -qF "$KEY_BODY" ~/.ssh/authorized_keys; then
     echo "   already present"
   else
-    echo "$KEY_TYPE $KEY_BODY lsim-primary" >>~/.ssh/authorized_keys
+    echo "$KEY_TYPE $KEY_BODY lsim-mac" >>~/.ssh/authorized_keys
     echo "   added"
   fi
 
@@ -99,10 +99,10 @@ fi
 
 echo
 if [ "$ROLE" = "rig" ]; then
-  echo "Rig done. On the primary, add to ~/.ssh/config:"
+  echo "Rig done. On your Mac, add to ~/.ssh/config:"
   echo "  Host rig-alpha"
   echo "    HostName $RIG_IP"
   echo "    User $(whoami)"
 else
-  echo "Primary done. Next: bootstrap the rig, then run 'lsim rig setup'."
+  echo "Mac done. Next: bootstrap the rig, then run 'lsim rig setup'."
 fi

@@ -7,7 +7,7 @@ import { readHostMemory } from "@localsim/devices/host";
 import { DeviceList, Hello } from "@localsim/protocol";
 import { sshShell } from "@localsim/provision";
 import {
-  DEFAULT_MAX_PRIMARIES,
+  DEFAULT_MAX_MACS,
   fingerprint,
   identityScript,
   mtlsClientOptions,
@@ -40,11 +40,15 @@ export function thisMac(home = LOCAL_HOME): string {
   return existsSync(file) ? readFileSync(file, "utf8").trim() || "primary" : "primary";
 }
 
-/** How many Macs one rig serves: the flag, else LSIM_MAX_PRIMARIES, else the default of two. */
-export function maxPrimaries(flag?: number, env = process.env.LSIM_MAX_PRIMARIES): number {
-  const n = flag ?? (env ? Number(env) : DEFAULT_MAX_PRIMARIES);
+/** How many Macs one rig serves: the flag, else LSIM_MAX_MACS (old name LSIM_MAX_PRIMARIES
+ * still works), else the default of two. */
+export function maxMacs(
+  flag?: number,
+  env = process.env.LSIM_MAX_MACS ?? process.env.LSIM_MAX_PRIMARIES,
+): number {
+  const n = flag ?? (env ? Number(env) : DEFAULT_MAX_MACS);
   if (!Number.isInteger(n) || n < 1 || n > 8) {
-    throw new Error("--max-primaries takes a whole number from 1 to 8");
+    throw new Error("--max-macs takes a whole number from 1 to 8");
   }
   return n;
 }
@@ -119,15 +123,13 @@ export async function pinCommand(
   max?: number,
 ): Promise<number> {
   const name = as ?? thisMac();
-  const limit = maxPrimaries(max);
+  const limit = maxMacs(max);
   if (!CALLSIGN.test(name)) {
-    throw new Error(
-      "--as takes a callsign: lowercase letters, digits and dashes, e.g. primary-bravo",
-    );
+    throw new Error("--as takes a callsign: lowercase letters, digits and dashes, e.g. mac-bravo");
   }
   let ip = "";
   let ips: string[] = [];
-  let primaryCert = "";
+  let macCert = "";
   let rigCert = "";
   let rigCertBefore = "";
   return runTasks(
@@ -137,7 +139,7 @@ export async function pinCommand(
         title: lan ? "Find the rig's cable and network addresses" : "Find the rig's address",
         run: async () => {
           ip = await rigAddress(rig);
-          // The cert must name every address a primary may dial: with --lan, all of them.
+          // The cert must name every address a Mac may dial: with --lan, all of them.
           ips = lan ? [...new Set([ip, ...(await rigAddresses(rig))])] : [ip];
           // Never fewer than before: another Mac pinned over the network needs the names it has.
           const named = await must(
@@ -153,14 +155,14 @@ export async function pinCommand(
         run: async () => {
           const local = Bun.spawnSync(["sh", "-c", identityScript(LOCAL_HOME, name)]);
           if (local.exitCode !== 0) throw new Error(local.stderr.toString());
-          primaryCert = readFileSync(join(LOCAL_HOME, "identity.crt"), "utf8");
+          macCert = readFileSync(join(LOCAL_HOME, "identity.crt"), "utf8");
           // Checked before anything on the rig changes.
           // One certificate per name: another Mac pinned as this name must not be overwritten.
           const held = await must(
             rig,
             `${AS_LSIM} sh -c 'cat ${RIG_HOME}/peers/${name}.crt 2>/dev/null || true'`,
           );
-          if (held.trim() && held.trim() !== primaryCert.trim()) {
+          if (held.trim() && held.trim() !== macCert.trim()) {
             throw new Error(
               `Another Mac is already pinned to ${rig} as ${name}. Name this one: lsim pin --as <callsign>`,
             );
@@ -173,7 +175,7 @@ export async function pinCommand(
             .filter((f) => f.endsWith(".crt"));
           if (!pinned.includes(`${name}.crt`) && pinned.length >= limit) {
             throw new Error(
-              `${rig} already serves ${pinned.length} Mac${pinned.length === 1 ? "" : "s"}, the most it is set to. Raise it with lsim pin --max-primaries <n> and lsim rig deploy --max-primaries <n>.`,
+              `${rig} already serves ${pinned.length} Mac${pinned.length === 1 ? "" : "s"}, the most it is set to. Raise it with lsim pin --max-macs <n> and lsim rig deploy --max-macs <n>.`,
             );
           }
           return `key in ~/.lsim, as ${name}`;
@@ -196,7 +198,7 @@ export async function pinCommand(
         run: async () => {
           await must(
             rig,
-            `printf '%s' ${shellQuote(primaryCert)} | ${AS_LSIM} sh -c 'umask 077; cat > ${RIG_HOME}/peers/${name}.crt'`,
+            `printf '%s' ${shellQuote(macCert)} | ${AS_LSIM} sh -c 'umask 077; cat > ${RIG_HOME}/peers/${name}.crt'`,
           );
           mkdirSync(LOCAL_HOME, { recursive: true, mode: 0o700 });
           writeFileSync(join(LOCAL_HOME, "callsign"), `${name}\n`);
@@ -213,7 +215,7 @@ export async function pinCommand(
       title: `Pinned ${rig} and this Mac to each other`,
       lines: [
         `${rig.padEnd(10)} ${await fingerprint(rigCert)}`,
-        `${name.padEnd(10)} ${await fingerprint(primaryCert)}`,
+        `${name.padEnd(10)} ${await fingerprint(macCert)}`,
         // A new address changes the rig's certificate, and a Mac pinned to the old one stops matching.
         ...(rigCertBefore.trim() && rigCertBefore.trim() !== rigCert.trim()
           ? [`The rig's certificate changed: run lsim pin on each other Mac pinned to ${rig}.`]
@@ -230,7 +232,7 @@ export async function deployCommand(
   lan = false,
   max?: number,
 ): Promise<number> {
-  const limit = maxPrimaries(max);
+  const limit = maxMacs(max);
   let ip = "";
   let via: Via = "cable";
   return runTasks(
@@ -307,7 +309,7 @@ export async function deployCommand(
             // The whole subshell is redirected: any fd left on the SSH channel keeps ssh waiting.
             `cd /tmp && ${AS_LSIM} /bin/sh -c "(cd ${RIG_CODE} && trap '' HUP && ` +
             `HOME=/var/lsim PATH=/opt/homebrew/bin:/usr/bin:/bin exec /opt/homebrew/bin/bun apps/daemon/src/index.ts ` +
-            `${binds.map((b) => `--bind ${b}`).join(" ")}${lan ? " --lan" : ""} --max-primaries ${limit} --port ${PORT} --home ${RIG_HOME} --rig ${rig} --source ${source}) ` +
+            `${binds.map((b) => `--bind ${b}`).join(" ")}${lan ? " --lan" : ""} --max-macs ${limit} --port ${PORT} --home ${RIG_HOME} --rig ${rig} --source ${source}) ` +
             `</dev/null >/var/lsim/lsimd.log 2>&1 &"`;
           await must(rig, start);
           await Bun.sleep(1500);

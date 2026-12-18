@@ -30,10 +30,12 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
   put it: no Mac on the cable means everyone may drive. It covers touch, keys and device
   actions; boot, stop and install stay open to every pinned Mac. `lsimd` enforces it (the
   viewer only hides what would be refused). Rejected for now: a setting for who drives.
-- **One rig and two Macs by default, one constant to change.** `DEFAULT_MAX_PRIMARIES = 2`,
-  overridable with `--max-primaries` on `lsim pin`, `lsim rig deploy` and `lsimd`, or
-  `LSIM_MAX_PRIMARIES`. `lsim pin` refuses a third Mac before changing the rig; `lsimd`
+- **One rig and two Macs by default, one constant to change.** `DEFAULT_MAX_MACS = 2`,
+  overridable with `--max-macs` on `lsim pin`, `lsim rig deploy` and `lsimd`, or
+  `LSIM_MAX_MACS`. `lsim pin` refuses a third Mac before changing the rig; `lsimd`
   refuses to start with more certificates than that.
+  Renamed from `--max-primaries` / `LSIM_MAX_PRIMARIES` / `DEFAULT_MAX_PRIMARIES`: "primary" named
+  both Macs. The old flag and variable still work; `rig-bootstrap.sh` takes `mac` or `primary`.
 - **`lsim scan` finds the rig over Bonjour** (`_lsim._tcp`, TXT `rig` and `v=1`), announced
   only with `--lan`. Everything it hears is untrusted: callsign, port and address are
   validated, `dns-sd` gets arguments and never a shell, and the output shows callsigns, not

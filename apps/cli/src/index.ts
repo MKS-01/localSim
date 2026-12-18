@@ -15,8 +15,8 @@ interface Opts {
   lan: boolean;
   /** This Mac's name to the rig, for a second Mac pinned to the same one. */
   as?: string;
-  /** How many Macs the rig serves; default 2 (LSIM_MAX_PRIMARIES overrides). */
-  maxPrimaries?: number;
+  /** How many Macs the rig serves; default 2 (LSIM_MAX_MACS overrides). */
+  maxMacs?: number;
   /** scan: write the rig into ~/.ssh/config, as this account on the rig. */
   write: boolean;
   user?: string;
@@ -29,9 +29,9 @@ function run(command: CommandName, o: Opts): Promise<number> {
     case "rig setup":
       return rigSetupCommand(o.rig);
     case "pin":
-      return pinCommand(o.rig, o.lan, o.as, o.maxPrimaries);
+      return pinCommand(o.rig, o.lan, o.as, o.maxMacs);
     case "rig deploy":
-      return deployCommand(o.rig, o.source, o.lan, o.maxPrimaries);
+      return deployCommand(o.rig, o.source, o.lan, o.maxMacs);
     case "scan":
       return scanCommand(o.rig, o.write, o.user);
     case "open":
@@ -61,6 +61,8 @@ async function main(argv: string[]): Promise<number> {
       port: { type: "string", default: "7410" },
       lan: { type: "boolean", default: false },
       as: { type: "string" },
+      "max-macs": { type: "string" },
+      // The old name for --max-macs, still accepted.
       "max-primaries": { type: "string" },
       write: { type: "boolean", default: false },
       user: { type: "string" },
@@ -76,7 +78,9 @@ async function main(argv: string[]): Promise<number> {
     write: values.write,
     ...(values.user ? { user: values.user } : {}),
     ...(values.as ? { as: values.as } : {}),
-    ...(values["max-primaries"] ? { maxPrimaries: Number(values["max-primaries"]) } : {}),
+    ...((values["max-macs"] ?? values["max-primaries"])
+      ? { maxMacs: Number(values["max-macs"] ?? values["max-primaries"]) }
+      : {}),
   };
   const command = positionals.join(" ");
 
