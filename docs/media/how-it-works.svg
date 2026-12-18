@@ -60,7 +60,7 @@
   <rect x="616" y="214" width="240" height="24" rx="6" fill="none" stroke="#3ddc84"/>
   <text class="g" x="630" y="230">android emulators</text><text class="d e" x="842" y="230">works</text>
   <rect x="616" y="246" width="240" height="24" rx="6" fill="none" stroke="#3ddc84"/>
-  <text class="g" x="630" y="262">real phone on USB</text><text class="d e" x="842" y="262">early</text>
+  <text class="g" x="630" y="262">real phone on USB</text><text class="d e" x="842" y="262">works</text>
   <rect x="616" y="278" width="240" height="24" rx="6" fill="none" stroke="#232323"/>
   <text class="t" x="630" y="294">activity</text><text class="d e" x="842" y="294">CPU GPU RAM power</text>
   <rect x="616" y="310" width="240" height="24" rx="6" fill="none" stroke="#232323"/>

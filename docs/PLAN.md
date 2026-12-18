@@ -3,6 +3,12 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-18 · A real Android phone over USB, checked on hardware
+
+- **Verified by the user on a real Android phone** plugged into the rig: it appears as a
+  device and works like an emulator. This closes the hardware handoff from the USB phone
+  entry below. Not measured: glass-to-glass latency on the phone.
+
 ## 2026-12-18 · Two Macs on one rig, one on Thunderbolt and one on the network
 
 ### Decided

@@ -48,7 +48,7 @@ of you stays quiet and fast.
 - *Where do the emulators run?* On the **rig**, a spare Mac, headless. You watch and drive them
   live from a browser tab on your Mac: taps, swipes, typing, logs.
 - *Can I use a real phone?* Plug it into the rig's USB and it appears as a device, mirrored
-  with scrcpy. Early: input is still being checked on hardware.
+  with scrcpy, and you can watch and drive it like an emulator. Checked on a real Android phone.
 - *Will the rig run out of memory?* The Rigs page shows CPU, GPU, RAM and power, and how many
   emulators the rig holds. Past comfortable it asks before booting; at the most it refuses.
 - *Can two Macs share one rig?* Yes: one on Thunderbolt and one on Wi-Fi, each on its own
