@@ -6,7 +6,7 @@ import { type FoundRig, scanLan } from "@localsim/link";
 import { runTasks } from "../ui/tasks.tsx";
 import { linkVia, thisMac } from "./link.ts";
 
-const SSH_CONFIG = join(homedir(), ".ssh", "config");
+export const SSH_CONFIG = join(homedir(), ".ssh", "config");
 const ALIAS = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const ACCOUNT = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,31}$/;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
@@ -19,12 +19,17 @@ export function hasHost(config: string, alias: string): boolean {
 }
 
 /** The ssh config entry for the rig; the address and names are checked, so nothing can inject a line. */
-export function sshBlock(alias: string, ip: string, account?: string): string {
+export function sshBlock(
+  alias: string,
+  ip: string,
+  account?: string,
+  extra: readonly string[] = [],
+): string {
   if (!ALIAS.test(alias)) throw new Error("the rig's name is not a valid ssh alias");
   if (!IPV4.test(ip)) throw new Error("not an IPv4 address");
   if (account !== undefined && !ACCOUNT.test(account))
     throw new Error("--user is not an account name");
-  return `\nHost ${alias}\n  HostName ${ip}\n${account ? `  User ${account}\n` : ""}`;
+  return `\nHost ${alias}\n  HostName ${ip}\n${account ? `  User ${account}\n` : ""}${extra.map((l) => `  ${l}\n`).join("")}`;
 }
 
 function reachable(ip: string, port: number): Promise<boolean> {
@@ -133,7 +138,7 @@ export async function scanCommand(rig: string, write: boolean, account?: string)
       lines.push(
         ssh.exitCode === 0
           ? `SSH to ${rig} works. Next: lsim pin --lan --as <a name for this Mac> (now ${thisMac()}).`
-          : `This Mac can't SSH to ${rig} yet. On the rig run: scripts/rig-bootstrap.sh rig "<this Mac's public key line>", then lsim pin --lan --as <a name for this Mac>.`,
+          : `This Mac can't SSH to ${rig} yet. Pair them: lsim pair --on-rig --lan on the rig, then lsim pair --lan --as <a name for this Mac> here.`,
       );
       return { tone: "success" as const, title: `${rig} is ready to pin over ${via}`, lines };
     },

@@ -6,6 +6,9 @@
  */
 
 export const SERVICE = "_lsim._tcp";
+/** Announced by `lsim pair --on-rig --lan` while pairing is open, and only then. */
+export const PAIR_SERVICE = "_lsim-pair._tcp";
+export type Service = typeof SERVICE | typeof PAIR_SERVICE;
 
 const CALLSIGN = /^[a-z][a-z0-9-]{0,31}$/;
 const INSTANCE = /^lsim ([a-z][a-z0-9-]{0,31})$/;
@@ -22,11 +25,11 @@ export interface FoundRig {
 }
 
 /** Instance names from `dns-sd -B`; anything that isn't "lsim <callsign>" is dropped. */
-export function parseBrowse(out: string): string[] {
+export function parseBrowse(out: string, service: Service = SERVICE): string[] {
   const names = new Set<string>();
   for (const line of out.split("\n")) {
-    const m = /\bAdd\s+\d+\s+\d+\s+local\.\s+_lsim\._tcp\.\s+(.+?)\s*$/.exec(line);
-    if (m?.[1] && INSTANCE.test(m[1])) names.add(m[1]);
+    const m = /\bAdd\s+\d+\s+\d+\s+local\.\s+(\S+)\.\s+(.+?)\s*$/.exec(line);
+    if (m?.[1] === service && m[2] && INSTANCE.test(m[2])) names.add(m[2]);
   }
   return [...names].slice(0, MAX_FOUND);
 }
@@ -77,11 +80,12 @@ async function runFor(cmd: string[], ms: number): Promise<string> {
 /** Looks for rigs on this network. Takes a few seconds: Bonjour answers when it answers. */
 export async function scanLan(
   ms = { browse: 2500, lookup: 2000, address: 1500 },
+  service: Service = SERVICE,
 ): Promise<FoundRig[]> {
-  const names = parseBrowse(await runFor(["dns-sd", "-B", SERVICE, "local"], ms.browse));
+  const names = parseBrowse(await runFor(["dns-sd", "-B", service, "local"], ms.browse), service);
   const found = await Promise.all(
     names.map(async (name): Promise<FoundRig | null> => {
-      const hit = parseLookup(await runFor(["dns-sd", "-L", name, SERVICE, "local"], ms.lookup));
+      const hit = parseLookup(await runFor(["dns-sd", "-L", name, service, "local"], ms.lookup));
       if (!hit) return null;
       const addresses = parseAddresses(await runFor(["dns-sd", "-G", "v4", hit.host], ms.address));
       return addresses.length ? { rig: hit.rig, port: hit.port, addresses } : null;
@@ -91,11 +95,11 @@ export async function scanLan(
 }
 
 /** Announces this rig on the network until stopped. Never throws: a rig without it still works. */
-export function advertise(rig: string, port: number): { stop(): void } {
+export function advertise(rig: string, port: number, service: Service = SERVICE): { stop(): void } {
   if (!CALLSIGN.test(rig) || !Number.isInteger(port)) return { stop() {} };
   try {
     const proc = Bun.spawn(
-      ["dns-sd", "-R", `lsim ${rig}`, SERVICE, "local", String(port), `rig=${rig}`, "v=1"],
+      ["dns-sd", "-R", `lsim ${rig}`, service, "local", String(port), `rig=${rig}`, "v=1"],
       { stdout: "ignore", stderr: "ignore", stdin: "ignore" },
     );
     return { stop: () => proc.kill() };

@@ -2,10 +2,12 @@
 # localSim bootstrap: run once AT EACH MAC, before anything can reach the rig over SSH.
 # Everything after this runs from your Mac with `lsim rig setup`.
 #
-#   On the rig:      bash rig-bootstrap.sh rig "<your Mac's public key line>"
+#   On the rig:      bash rig-bootstrap.sh rig ["<your Mac's public key line>"]
 #   On your Mac:     bash rig-bootstrap.sh mac
 #
-# Get your Mac's key line with:  cat ~/.ssh/id_ed25519.pub
+# `lsim pair` runs this for you without the key, which it exchanges itself. By hand:
+#
+# get your Mac's key line with:  cat ~/.ssh/id_ed25519.pub
 # Safe to run again: it only changes what is not already set.
 set -euo pipefail
 
@@ -14,7 +16,7 @@ MAC_IP="${LSIM_MAC_IP:-${LSIM_PRIMARY_IP:-10.0.0.2}}"
 MASK="255.255.255.0"
 
 usage() {
-  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 }
 
@@ -59,13 +61,9 @@ else
 fi
 ifconfig bridge0 | grep "inet " || echo "   bridge0 has no IPv4 address: is the Thunderbolt cable in?"
 
-if [ "$ROLE" = "rig" ]; then
-  KEY="${2:-}"
+KEY="${2:-}"
+if [ "$ROLE" = "rig" ] && [ -n "$KEY" ]; then
   step "Your Mac's SSH key"
-  if [ -z "$KEY" ]; then
-    echo "   Missing: pass your Mac's public key line as the second argument."
-    exit 1
-  fi
   # Keep only "type base64" so no email or hostname from the key's comment is stored.
   KEY_TYPE=$(echo "$KEY" | awk '{print $1}')
   KEY_BODY=$(echo "$KEY" | awk '{print $2}')
@@ -81,7 +79,9 @@ if [ "$ROLE" = "rig" ]; then
     echo "$KEY_TYPE $KEY_BODY lsim-mac" >>~/.ssh/authorized_keys
     echo "   added"
   fi
+fi
 
+if [ "$ROLE" = "rig" ]; then
   step "Remote Login (SSH)"
   if nc -z -G 2 127.0.0.1 22 2>/dev/null; then
     echo "   on"
@@ -98,11 +98,13 @@ else
 fi
 
 echo
-if [ "$ROLE" = "rig" ]; then
+if [ "$ROLE" = "rig" ] && [ -z "$KEY" ]; then
+  echo "Rig link done. Next: lsim pair --on-rig here, and lsim pair on your Mac."
+elif [ "$ROLE" = "rig" ]; then
   echo "Rig done. On your Mac, add to ~/.ssh/config:"
   echo "  Host rig-alpha"
   echo "    HostName $RIG_IP"
   echo "    User $(whoami)"
 else
-  echo "Mac done. Next: bootstrap the rig, then run 'lsim rig setup'."
+  echo "Mac done. Next: run 'lsim pair' on both Macs."
 fi

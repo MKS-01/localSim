@@ -1,6 +1,7 @@
 export {
   advertise,
   type FoundRig,
+  PAIR_SERVICE,
   parseAddresses,
   parseBrowse,
   parseLookup,

@@ -6,6 +6,11 @@ import { Frame, SPINNER, width } from "./kit.tsx";
 /** Every lsim command, in the order a new user needs them. Help and the menu share it. */
 export const COMMANDS = [
   { name: "open", args: "[--port 7410]", desc: "start the viewer and stream the rig" },
+  {
+    name: "pair",
+    args: "[--on-rig] [--rig <name>] [--as <name>] [--lan]",
+    desc: "pair the two Macs with a 6-digit code (--on-rig: run on the rig)",
+  },
   { name: "doctor", args: "[--rig <ssh-alias>]", desc: "check the rig, change nothing" },
   { name: "rig setup", args: "[--rig <ssh-alias>]", desc: "install what can be automated" },
   {
@@ -16,7 +21,7 @@ export const COMMANDS = [
   {
     name: "pin",
     args: "[--rig <ssh-alias>] [--lan] [--as <name>] [--max-macs <n>]",
-    desc: "pin this Mac and the rig (--lan: network too; --as: name this Mac)",
+    desc: "swap certificates again (--lan: network too; --as: name this Mac)",
   },
   {
     name: "rig deploy",
@@ -36,7 +41,7 @@ export function plainUsage(): string {
     ...rows,
     "",
     "  --rig defaults to $LSIM_RIG, then rig-alpha (an alias in ~/.ssh/config).",
-    "  First time? Run scripts/rig-bootstrap.sh at each Mac.",
+    "  First time? Run lsim pair --on-rig on the rig, then lsim pair here.",
   ].join("\n");
 }
 
@@ -54,7 +59,9 @@ export function Help() {
         <Text color={theme.dim}>
           --rig defaults to $LSIM_RIG, then rig-alpha (an ~/.ssh/config alias).
         </Text>
-        <Text color={theme.dim}>First time? Run scripts/rig-bootstrap.sh at each Mac.</Text>
+        <Text color={theme.dim}>
+          First time? Run lsim pair --on-rig on the rig, then lsim pair here.
+        </Text>
       </Box>
     </Frame>
   );
@@ -123,7 +130,7 @@ function linkLook(rig: string, link: RigLink | null, frame: number) {
         glyph: "!",
         color: theme.warning,
         text: "not pinned yet",
-        hint: "Run doctor, rig setup, then pin.",
+        hint: "Run pair, then rig setup.",
       };
   }
 }
@@ -236,7 +243,7 @@ function Live(p: LiveProps) {
 /** Shows the menu; resolves with the picked command, or null when the user quits. */
 export async function showHome(o: Omit<LiveProps, "first" | "pick">): Promise<CommandName | null> {
   let picked: CommandName | null = null;
-  // A pinned rig starts on open; a new one on doctor, the first setup step.
+  // A pinned rig starts on open; a new one on pair, the first setup step.
   const first = o.pinned ? 0 : 1;
   const app = render(<Live {...o} first={first} pick={(c) => (picked = c)} />);
   await app.waitUntilExit();

@@ -61,16 +61,21 @@ You need two Apple silicon Macs, joined by Thunderbolt 4 or newer, and
 ```bash
 git clone https://github.com/MKS-01/localSim && cd localSim
 make install                         # puts `lsim` in ~/.local/bin
-bash scripts/rig-bootstrap.sh mac    # once, on your Mac
 ```
 
-On the rig, run `bash scripts/rig-bootstrap.sh rig "<your Mac's public key line>"` once. Then,
-from your Mac:
+Do the same on the rig, and turn on Remote Login there (System Settings › General › Sharing).
+Then pair the two Macs:
+
+```bash
+lsim pair --on-rig                   # on the rig: opens pairing for 2 minutes
+lsim pair                            # on your Mac: shows 6 digits to type on the rig
+```
+
+That sets up Thunderbolt and SSH, so nothing needs copying by hand. Then, from your Mac:
 
 ```bash
 lsim doctor                          # check the rig; changes nothing
-lsim rig setup                       # install what can be automated
-lsim pin                             # swap keys between the two Macs
+lsim rig setup                       # install what can be automated, then swap certificates
 lsim rig deploy --source emulator    # start lsimd on the rig
 lsim open                            # open the dashboard
 ```
@@ -86,7 +91,8 @@ For iOS, also install Xcode on the rig and open it once. Real iPhones are not su
 | --- | --- |
 | `lsim doctor` | Check the rig and change nothing |
 | `lsim rig setup` | Install Homebrew, Bun, JDK, macmon, the Android SDK, scrcpy-server and the `_lsim` user |
-| `lsim pin` | Swap certificates with the rig |
+| `lsim pair [--on-rig]` | Pair the two Macs with a 6-digit code; `--on-rig` on the rig |
+| `lsim pin` | Swap certificates again, for example to add an address |
 | `lsim rig deploy [--source emulator]` | Copy the code to the rig and restart `lsimd` as `_lsim` |
 | `lsim open` | Start the local proxy and open the dashboard in Chrome |
 
@@ -113,19 +119,18 @@ device; on a shared one the Mac on Thunderbolt drives and the other watches, sho
 
 ```bash
 lsim pin --lan && lsim rig deploy --lan --source emulator    # on your Mac
-lsim scan --write                                            # on the second Mac
-lsim pin --lan --as mac-bravo && lsim open
+lsim pair --on-rig --lan                                     # on the rig
+lsim pair --lan --as mac-bravo && lsim open                  # on the second Mac
 ```
-
-If `lsim scan` says SSH isn't set up, run the rig bootstrap once more on the rig with that Mac's
-key.
 
 ## Security
 
 A shell recipe on the rig is a shell on the rig, so access is tight. Each control has a test
 that proves the refusal.
 
-- Mutual TLS 1.3 with keys pinned on both Macs; no unauthenticated endpoint.
+- Mutual TLS 1.3 with keys pinned on both Macs. The one listener without a pinned key is
+  pairing: opened by hand at the rig, for 2 minutes and 3 tries, and it grants nothing until the
+  6 digits your Mac shows are typed there.
 - `lsimd` listens on the Thunderbolt address only, unless you opt in to the Wi-Fi experiment with
   `--lan`; never on every interface.
 - The browser never holds the rig's keys: it talks to a local proxy that checks Host and

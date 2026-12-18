@@ -42,3 +42,11 @@ export function mtlsClientOptions(self: Identity, pinnedRig: string): TLSOptions
     secureOptions: NO_TLS_BELOW_1_3,
   };
 }
+
+/**
+ * Server TLS options for the pairing listener only: TLS 1.3 with a throwaway certificate and no
+ * client certificate, since no key is trusted yet. The typed code is what proves the peer.
+ */
+export function pairingServerOptions(throwaway: Identity): TLSOptions {
+  return { key: throwaway.key, cert: throwaway.cert, secureOptions: NO_TLS_BELOW_1_3 };
+}

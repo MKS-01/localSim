@@ -3,6 +3,31 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-19 · Pairing with a typed code
+
+### Decided
+
+- **`lsim pair` replaces carrying keys and scripts between the Macs.** `lsim pair --on-rig` opens
+  it at the rig; `lsim pair` on the Mac shows 6 digits. Supersedes the copied SSH key and the
+  hand-written `~/.ssh/config` entry. The messages are in `docs/PROTOCOL.md`.
+- **The digits are typed on the rig, not compared** (the user's call). Amends "both Macs show 6
+  digits" in the 2026-12-17 entry: the maths is the same, but a typed code can't be approved
+  without looking at the other Mac.
+- **The Mac confirms too.** With a machine in the middle the rig refuses, but the Mac could
+  still be told "paired". So the Mac saves nothing until the user says the rig's screen agrees.
+- **The rig commits to its nonce first, and reconnects count as tries.** Without the first, keys
+  could be searched for a matching code; without the second, a machine in the middle could
+  reconnect until the codes matched.
+- **Pairing carries SSH keys; certificates still cross with `lsim pin`**, which pairing (or `rig
+  setup`, on a rig with no `_lsim` yet) runs itself over that SSH link. A new rig has no
+  `_lsim` to hold a TLS identity, and SSH is needed for setup anyway. Rejected: a second
+  way to swap certificates inside pairing.
+- **The pairing listener is the one endpoint without a pinned key**, so it is a separate process
+  and port that exists only while open, and `lsimd`'s TLS is untouched.
+- **Only a person in a terminal can pair**, and the rig side refuses to open over SSH.
+- **Not built:** unpairing with one command, and scopes per Mac.
+- **Not checked on hardware yet:** a new rig from start to finish, and `--lan`.
+
 ## 2026-12-19 · Thunderbolt 4 or newer only, and iOS checked by hand
 
 - **localSim supports Thunderbolt 4 and newer only, for now** (the user's call). Ethernet is no

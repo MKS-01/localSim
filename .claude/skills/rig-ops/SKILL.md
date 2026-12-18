@@ -21,10 +21,12 @@ This session runs on the **Mac**. A command run here did not run on the rig.
   spikes (60–300 ms every other packet, measured) come from AWDL (AirDrop, Sidecar)
   hopping the radio. lsimd refuses a non-bridge address without
   `--lan`, and logs no network IPs.
-- Two Macs on one rig (default limit 2; `--max-macs`): the second Mac runs
-  `lsim scan --write` to find the rig over Bonjour and add it to its ssh config (callsigns
-  only on screen, never an address), gets its SSH key onto the rig with
-  `scripts/rig-bootstrap.sh rig "<key>"`, then `lsim pin --lan --as <its own name>`. The first
+- Pairing a Mac: `lsim pair --on-rig` in a terminal on the rig (it refuses over SSH), then
+  `lsim pair` on the Mac. A rig that already has a deploy but no clone can run it as
+  `bun /Users/Shared/localsim/apps/cli/src/index.ts pair --on-rig`. `lsim pair` never edits an
+  existing `Host` entry. The user does this: it needs a person at both keyboards.
+- Two Macs on one rig (default limit 2; `--max-macs`): the second Mac pairs with
+  `lsim pair --lan --as <its own name>` while the rig runs `lsim pair --on-rig --lan`. The first
   Mac must have run `lsim pin --lan` and `lsim rig deploy --lan` so `lsimd` listens on the
   network and announces itself. A name another Mac holds is refused; the rig's certificate
   only gains addresses, and a pin that changes it says to re-pin the others. The Mac on the

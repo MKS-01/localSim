@@ -50,7 +50,7 @@ Find the change, then update only the homes it touches:
    (a command, flag, default, number, screen, message, limit, name).
 2. Re-derive, don't recall. Commands and flags: `apps/cli/src/index.ts` and `home.tsx`.
    Daemon flags: `apps/daemon/src/index.ts`. Defaults and limits: the constant in code
-   (for example `DEFAULT_MAX_PRIMARIES`). Wire: `packages/protocol/src/index.ts`.
+   (for example `DEFAULT_MAX_MACS`). Wire: `packages/protocol/src/index.ts`.
 3. Edit each home. If the wire changed, `docs/PROTOCOL.md` is part of the same commit.
 4. If a decision was made or reversed, add or amend a dated entry in `docs/PLAN.md` and mark
    what it supersedes.

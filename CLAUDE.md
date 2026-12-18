@@ -86,10 +86,12 @@ first public push.
   - `lsimd` binds to the bridge interface only (LAN only when the user enables it),
     never `0.0.0.0`.
   - Every connection is mutual TLS 1.3 with keys pinned at pairing. No unauthenticated
-    endpoint exists, health checks included.
-  - Pairing opens only from the rig, for 2 minutes, by numeric comparison: both Macs show
-    6 digits derived from both public keys and the user confirms the match on the rig. At
-    most 3 tries. No home-made crypto: only primitives from Bun's WebCrypto/`node:crypto`.
+    endpoint exists, health checks included. The one exception is the pairing listener below.
+  - Pairing opens only at the rig (`lsim pair --on-rig`, its own port, never `lsimd`), for 2
+    minutes. The Mac shows 6 digits derived from both SSH keys and fresh nonces; the user types
+    them on the rig, then confirms on the Mac. At most 3 tries, and reconnects count as tries.
+    The rig commits to its nonce before seeing the Mac's: never reorder those messages. No
+    home-made crypto: only primitives from Bun's WebCrypto/`node:crypto`.
   - The browser never holds rig keys: it talks to the `lsim` proxy on 127.0.0.1, which
     checks the Host and Origin headers (WebSocket upgrades too) and uses a SameSite=Strict
     session cookie.

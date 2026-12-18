@@ -21,14 +21,14 @@ import { buildViewer } from "../viewer-assets.ts";
 
 // Where things live. The rig's identity is _lsim's, in its 700 home.
 export const LOCAL_HOME = join(homedir(), ".lsim");
-const RIG_HOME = "/var/lsim/.lsim";
+export const RIG_HOME = "/var/lsim/.lsim";
 /** Xcode on the rig, for iOS simulators. Optional. */
 const XCODE = "/Applications/Xcode.app/Contents/Developer";
 const RIG_CODE = "/Users/Shared/localsim";
 // The repo root, so commands work from any folder (rsync and git ls-files run here).
-const REPO = join(import.meta.dir, "../../../..");
+export const REPO = join(import.meta.dir, "../../../..");
 const PORT = 7412;
-const AS_LSIM = "sudo -n -u _lsim";
+export const AS_LSIM = "sudo -n -u _lsim";
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const CALLSIGN = /^[a-z][a-z0-9-]{0,31}$/;
@@ -65,7 +65,7 @@ export function mergeAddresses(named: string, wanted: readonly string[]): string
  * The rig's IPv4 address, from HostName in the user's ssh config, so nothing here
  * hardcodes it. A name (rig.local) is resolved, so a network address can change.
  */
-async function rigAddress(rig: string): Promise<string> {
+export async function rigAddress(rig: string): Promise<string> {
   const out = await new Response(
     Bun.spawn(["ssh", "-G", "-o", "RequestTTY=no", rig], { stdout: "pipe", stderr: "ignore" })
       .stdout,
@@ -114,9 +114,9 @@ async function must(rig: string, command: string): Promise<string> {
 }
 
 /**
- * lsim pin: the M0 stand-in for pairing. Each side makes its own key where it lives and
- * only certificates cross, over the SSH session the user already trusts. Real
- * numeric-comparison pairing replaces this in M1.
+ * lsim pin: swap TLS certificates. Each side makes its own key where it lives and only
+ * certificates cross, over the SSH link `lsim pair` set up. Pairing and rig setup run this
+ * themselves; by hand it adds an address (--lan) or renames this Mac.
  */
 export async function pinCommand(
   rig: string,
@@ -135,7 +135,7 @@ export async function pinCommand(
   let rigCert = "";
   let rigCertBefore = "";
   return runTasks(
-    { command: "pin", right: `${rig} · as ${name} · M0 pairing stand-in` },
+    { command: "pin", right: `${rig} · as ${name}` },
     [
       {
         title: lan ? "Find the rig's Thunderbolt and network addresses" : "Find the rig's address",
@@ -208,6 +208,11 @@ export async function pinCommand(
           const rigCertPath = join(LOCAL_HOME, "rigs", `${rig}.crt`);
           writeFileSync(rigCertPath, rigCert);
           chmodSync(rigCertPath, 0o644);
+          // A rig paired before _lsim existed kept its audit lines in the owner's home.
+          await must(
+            rig,
+            `f=$HOME/.lsim/pair-audit.log; if [ -s "$f" ]; then ${AS_LSIM} sh -c 'umask 077; cat >> ${RIG_HOME}/audit.log' < "$f" && rm "$f"; fi`,
+          );
           return "both pinned";
         },
       },
@@ -401,7 +406,7 @@ export async function openCommand(rig: string, port: number): Promise<number> {
 async function pinnedLink(rig: string) {
   const ip = await rigAddress(rig);
   const rigCertPath = join(LOCAL_HOME, "rigs", `${rig}.crt`);
-  if (!existsSync(rigCertPath)) throw new Error(`${rig} is not pinned yet: run lsim pin first.`);
+  if (!existsSync(rigCertPath)) throw new Error(`${rig} is not pinned yet: run lsim pair first.`);
   const self = {
     key: readFileSync(join(LOCAL_HOME, "identity.key"), "utf8"),
     cert: readFileSync(join(LOCAL_HOME, "identity.crt"), "utf8"),

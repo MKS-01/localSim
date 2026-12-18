@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { doctorCommand } from "./commands/doctor.ts";
 import { checkRig, deployCommand, isPinned, openCommand, pinCommand } from "./commands/link.ts";
+import { pairCommand, pairOnRigCommand } from "./commands/pair.ts";
 import { rigSetupCommand } from "./commands/rig.ts";
 import { scanCommand } from "./commands/scan.ts";
 import { interactive } from "./theme.ts";
@@ -20,10 +21,14 @@ interface Opts {
   /** scan: write the rig into ~/.ssh/config, as this account on the rig. */
   write: boolean;
   user?: string;
+  /** pair: this Mac is the rig. */
+  onRig: boolean;
 }
 
 function run(command: CommandName, o: Opts): Promise<number> {
   switch (command) {
+    case "pair":
+      return o.onRig ? pairOnRigCommand(o.rig, o.lan) : pairCommand(o.rig, o.lan, o.as);
     case "doctor":
       return doctorCommand(o.rig);
     case "rig setup":
@@ -50,7 +55,7 @@ async function guarded(command: CommandName, o: Opts): Promise<number> {
 }
 
 const isCommand = (s: string): s is CommandName =>
-  ["open", "doctor", "rig setup", "scan", "pin", "rig deploy"].includes(s);
+  ["open", "pair", "doctor", "rig setup", "scan", "pin", "rig deploy"].includes(s);
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -66,6 +71,7 @@ async function main(argv: string[]): Promise<number> {
       "max-primaries": { type: "string" },
       write: { type: "boolean", default: false },
       user: { type: "string" },
+      "on-rig": { type: "boolean", default: false },
       help: { type: "boolean", short: "h" },
     },
     allowPositionals: true,
@@ -76,6 +82,7 @@ async function main(argv: string[]): Promise<number> {
     port: Number(values.port),
     lan: values.lan,
     write: values.write,
+    onRig: values["on-rig"],
     ...(values.user ? { user: values.user } : {}),
     ...(values.as ? { as: values.as } : {}),
     ...((values["max-macs"] ?? values["max-primaries"])

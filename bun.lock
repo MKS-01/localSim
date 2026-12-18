@@ -86,6 +86,9 @@
     },
     "packages/security": {
       "name": "@localsim/security",
+      "dependencies": {
+        "@localsim/protocol": "workspace:*",
+      },
     },
     "packages/stream": {
       "name": "@localsim/stream",

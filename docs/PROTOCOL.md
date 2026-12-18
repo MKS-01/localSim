@@ -28,7 +28,7 @@ its own device; see [One session, step by step](#one-session-step-by-step).
   Thunderbolt and a Mac on the network can both connect. One bad address stops it before any
   listener opens.
 - Every connection is mutual TLS 1.3. Each side trusts only the other's pinned certificate.
-  Pairing (M1) exchanges them; until then `lsim pin` swaps them. Each Mac is pinned
+  `lsim pin` swaps them over the SSH link that [pairing](#pairing) set up. Each Mac is pinned
   under its own callsign, so several can share one rig.
 - A Mac sends `x-lsim-from: <callsign>` on each request and on the stream upgrade, and
   the audit log records it as `by`. It is a label from a peer that already passed mutual
@@ -45,6 +45,35 @@ its own device; see [One session, step by step](#one-session-step-by-step).
   memory: HostMemory | null }` for the Mac's own CPU and memory.
 - The rig's certificate names every address it is reached at (`subjectAltName`); `lsim
   pin --lan` re-issues it from the same key to add its network addresses.
+
+## Pairing
+
+`lsim pair --on-rig` opens a separate listener on port 7413, for 2 minutes. `lsimd` is not
+involved and never accepts an unpinned peer. It is TLS 1.3 with a throwaway certificate the Mac
+cannot check; the typed code is what proves the two sides. One WebSocket, `/v1/pair`, JSON text,
+at most 4096 bytes a message, one Mac at a time. A request with an `Origin`, an unknown or
+out-of-order message, or a peer that stalls for 10 s before its code is refused.
+
+| # | From | Message |
+| --- | --- | --- |
+| 1 | Mac | `{ type: "pair.hello", v: 1, name, sshKey }` |
+| 2 | Rig | `{ type: "pair.offer", v: 1, rig, account, hostKey, commit }` |
+| 3 | Mac | `{ type: "pair.nonce", nonce }` |
+| 4 | Rig | `{ type: "pair.reveal", nonce }` |
+| 5 | Rig | `{ type: "pair.result", ok, text }` |
+
+Nonces are 32 random bytes in hex. Keys are public key lines without their comment. Each hash is
+SHA-256 over a JSON array of strings, results in lowercase hex:
+
+- `terms` = H(`"lsim-pair-terms-1"`, name, sshKey, rig, account, hostKey)
+- `commit` = H(`"lsim-pair-commit-1"`, terms, rig nonce). The Mac checks it at step 4.
+- code = the first 6 bytes of H(`"lsim-pair-code-1"`, terms, Mac nonce, rig nonce) as a
+  big-endian number, modulo 1,000,000, padded to 6 digits.
+
+The Mac shows the code and the user types it on the rig. Three wrong codes, or three codes handed
+out without a pairing, close the listener. `pair.result` is only a hint: the Mac saves nothing
+until the user confirms that the rig's own screen says it paired. With `--lan` the rig announces
+`_lsim-pair._tcp` over Bonjour, with the same TXT as `_lsim._tcp`, while the window is open.
 
 ## One session, step by step
 
