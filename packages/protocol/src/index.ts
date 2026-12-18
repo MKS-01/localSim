@@ -28,7 +28,10 @@ export const Hello = z.strictObject({
 });
 export type Hello = z.infer<typeof Hello>;
 
-/** An Android virtual device's name: what `emulator -avd` takes. */
+/**
+ * A device's id: an AVD name (what `emulator -avd` takes), "usb-<8 hex>" for a phone, or
+ * "ios-<name>-<version>" for a simulator.
+ */
 export const AvdName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
 
 /** One device the rig can run. Nothing boots on its own: every device starts off. */
@@ -40,13 +43,15 @@ export const Device = z.strictObject({
   avd: AvdName,
   /** Display name, e.g. "Pixel 8". */
   name: z.string().max(64),
-  platform: z.literal("android"),
+  platform: z.enum(["android", "ios"]),
   /** API level from the system image, when known. */
   api: z.number().int().positive().nullable(),
   abi: z.string().max(32).nullable(),
   state: z.enum(["off", "booting", "running", "stopping"]),
-  /** Absent means an emulator. A "usb" device is a real phone plugged into the rig. */
-  kind: z.enum(["emulator", "usb"]).optional(),
+  /** Absent means an emulator. A "usb" device is a real phone; a "simulator" is iOS. */
+  kind: z.enum(["emulator", "usb", "simulator"]).optional(),
+  /** The system a simulator runs, e.g. "iOS 27.0". */
+  os: z.string().max(32).optional(),
   /** Why a device is not usable, in words for the user (a phone still to be authorized). */
   detail: z.string().max(160).optional(),
   /** The postures a foldable supports; absent on a device that does not fold. */
@@ -111,6 +116,8 @@ export const DeviceMemory = z.strictObject({
   running: z.boolean(),
   usedBytes: Bytes.nullable(),
   configuredBytes: Bytes.nullable(),
+  /** What it is expected to take, for a device with no configured size (a simulator). */
+  expectedBytes: Bytes.optional(),
 });
 export type DeviceMemory = z.infer<typeof DeviceMemory>;
 
@@ -121,7 +128,7 @@ export const Workload = z.strictObject({
   /** An AVD name, "usb-<8 hex>", "build" or "system". Never a serial or a process name. */
   id: z.string().max(64),
   name: z.string().max(64),
-  kind: z.enum(["emulator", "usb", "build", "system"]),
+  kind: z.enum(["emulator", "simulator", "usb", "build", "system"]),
   state: z.enum(["running", "connected", "working"]),
   memBytes: Bytes,
   /** Percent of one core, so a busy emulator can pass 100. Null when it has no process here. */
@@ -259,11 +266,14 @@ const OpenUrl = z.strictObject({
     .max(LIMITS.urlChars)
     .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s'"`\\]+$/),
 });
-/** Android application id: dot-separated Java identifiers. */
+/**
+ * An Android application id or an iOS bundle id. The device's adapter checks it again
+ * against its own platform's rule.
+ */
 const PackageName = z
   .string()
   .max(128)
-  .regex(/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/);
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)+$/);
 /** Act on one installed app. */
 const AppAction = z.strictObject({
   type: z.literal("app"),

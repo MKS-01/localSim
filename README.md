@@ -6,7 +6,7 @@
 
 <h3 align="center">Turn a spare Mac into your emulator, simulator and build machine.</h3>
 
-<p align="center">Android emulators and real phones, driven live from a browser tab · Any mobile framework</p>
+<p align="center">Android emulators, real Android phones and iOS simulators, driven live from a browser tab · Any mobile framework</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/status-pre--alpha-0a0a0a?style=flat-square" alt="Pre-alpha">
@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The Thunderbolt Mac and the network Mac each run a browser tab and an lsim proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches lsimd on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi or Ethernet, found with lsim scan. lsimd runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators and a real phone on USB, shows activity from macmon, and guards memory.">
+  <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The Thunderbolt Mac and the network Mac each run a browser tab and an lsim proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches lsimd on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi or Ethernet, found with lsim scan. lsimd runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators, a real phone on USB and iOS simulators, shows activity from macmon, and guards memory.">
 </p>
 
 ```bash
@@ -35,8 +35,8 @@ lsim        # a menu: doctor, rig setup, scan, pin, rig deploy, open
 ```
 
 > [!NOTE]
-> **Pre-alpha.** It runs Android emulators and USB phones today. The iOS simulator and builds
-> are not in yet, and latency and device capacity are not measured on real hardware.
+> **Pre-alpha.** It runs Android emulators, USB phones and iOS simulators today. Builds are
+> not in yet, and latency and device capacity are not measured on real hardware.
 
 ## What it does
 
@@ -46,9 +46,11 @@ as if the device were local, and your own machine stays quiet.
 
 - **Android emulators and real phones.** A phone plugged into the rig's USB shows up as a
   device, like an emulator.
+- **iOS simulators**, if the rig has Xcode. *Early: not yet used day to day.*
 - **No framework assumptions.** The rig runs devices and shell commands, so React Native,
   Flutter, Kotlin and Swift all look the same to it.
-- **Thunderbolt 4 by default** (about 1 ms), or Wi-Fi and Ethernet on the same network.
+- **Thunderbolt 4 by default** (about 1 ms). Ethernet works too. Wi-Fi is an
+  experiment: it connects, but it is slow and laggy.
 - **Two Macs on one rig**, each on its own device.
 - **A rig that protects itself.** The Rigs page shows CPU, GPU, RAM and power, and the rig
   asks before booting past what its memory holds, then refuses.
@@ -75,6 +77,8 @@ lsim rig deploy --source emulator    # start lsimd on the rig
 lsim open                            # open the dashboard
 ```
 
+For iOS, also install Xcode on the rig and open it once. Real iPhones are not supported.
+
 `lsim` on its own opens a menu of these and shows what to run next. `--rig` defaults to
 `$LSIM_RIG`, then `rig-alpha`, an alias in `~/.ssh/config`.
 
@@ -93,18 +97,22 @@ In a terminal these show a live panel; piped or in CI they print plain text.
 
 ## The dashboard
 
-**Devices** lists the rig's emulators and phones. A device stays off until you press **Boot**.
+**Devices** lists the rig's emulators, simulators and phones. A device stays off until you press **Boot**.
 **Open** shows its live screen with taps, keys, rotate, screenshot, record, logs and app
-actions (launch, force stop, clear data, uninstall). Drop an `.apk` on the page to install it
-on a running device.
+actions (launch, force stop, clear data, uninstall). Drop an `.apk`, or a zipped simulator
+`.app`, on the page to install it on a running device.
 
-**Rigs** shows live load and how many emulators the rig can hold, plus the rig's link, key
+**Rigs** shows live load and how many devices the rig can hold (a simulator takes about 10 GB), plus the rig's link, key
 fingerprint, paired Macs and recent audit log.
 
 ## Without Thunderbolt 4
 
-On the same network the rig works over Wi-Fi or Ethernet with the same mutual TLS. Wi-Fi adds
-delay that comes and goes (5–300 ms measured), Ethernet is close to Thunderbolt 4.
+> [!WARNING]
+> **Wi-Fi mode is only an experiment.** It is too slow and laggy for real work: its delay jumps
+> between 5 and 300 ms, so the picture stutters and taps land late. Use Thunderbolt 4 to work.
+
+On the same network the rig works over Ethernet or Wi-Fi with the same mutual TLS. If you can't
+use Thunderbolt 4, prefer Ethernet.
 
 ```bash
 lsim pin --lan                           # with Thunderbolt still connected
@@ -135,7 +143,7 @@ that proves the refusal.
   `--lan`; never on every interface.
 - The browser never holds the rig's keys: it talks to a local proxy that checks Host and
   Origin.
-- Emulators and `lsimd` run as the unprivileged `_lsim` user. Every message is schema-checked
+- Emulators, simulators and `lsimd` run as the unprivileged `_lsim` user. Every message is schema-checked
   with size limits.
 - Device actions go to an audit log that names which Mac asked.
 
@@ -148,6 +156,7 @@ The full list is in [docs/PLAN.md](docs/PLAN.md) and the wire contract in
 make setup   # bun install
 make check   # type-check every workspace + Biome
 make test    # bun test
+make helper  # the Swift helper for iOS simulators
 ```
 
 Issues and pull requests are welcome. Use Bun, not npm, and run `make check` and `make test`

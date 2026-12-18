@@ -5,6 +5,12 @@ let package = Package(
     name: "lsim-helper",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "lsim-helper")
+        // Every private Apple API is behind this one Objective-C target.
+        .target(name: "SimBridge"),
+        .executableTarget(
+            name: "lsim-helper",
+            dependencies: ["SimBridge"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )

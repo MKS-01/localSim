@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import {
   androidDevices,
   combineDevices,
+  iosDevices,
   macmonSampler,
   type RawFrame,
   usbDevices,
@@ -42,7 +43,14 @@ const { values } = parseArgs({
     sdk: { type: "string", default: "/opt/homebrew/share/android-commandlinetools" },
     // macmon feeds the Activity page's CPU, GPU and power; absent means those parts stay empty.
     macmon: { type: "string", default: "/opt/homebrew/bin/macmon" },
-    // The pinned scrcpy-server that `lsim rig setup` installs, for real phones on a cable.
+    // iOS simulators need Xcode and the Swift helper `lsim rig deploy` builds; without Xcode
+    // the rig lists none.
+    "developer-dir": { type: "string", default: "/Applications/Xcode.app/Contents/Developer" },
+    helper: {
+      type: "string",
+      default: join(import.meta.dir, "../../../native/lsim-helper/.build/release/lsim-helper"),
+    },
+    // The pinned scrcpy-server that `lsim rig setup` installs, for real phones over USB.
     scrcpy: { type: "string", default: "/opt/homebrew/share/lsim/scrcpy-server-v5.1.jar" },
   },
 });
@@ -66,13 +74,21 @@ const encode = (pictures: AsyncIterable<RawFrame>) =>
     ffmpegFrames(encoderArgs(rawRgbInput(w, h)), values.ffmpeg, raw),
   );
 
-// "emulator" means the rig's AVDs, none running until a viewer boots one.
+// "emulator" means the rig's devices: AVDs, USB phones and, with Xcode, iOS simulators.
+// None runs until a viewer boots one.
 const devices =
   values.source === "emulator"
     ? {
         manager: combineDevices(
           androidDevices({ home: homedir(), sdk: values.sdk, box: EMU_BOX }),
-          usbDevices({ sdk: values.sdk, jar: values.scrcpy, box: EMU_BOX }),
+          {
+            "usb-": usbDevices({ sdk: values.sdk, jar: values.scrcpy, box: EMU_BOX }),
+            "ios-": iosDevices({
+              developerDir: values["developer-dir"],
+              helper: values.helper,
+              box: EMU_BOX,
+            }),
+          },
         ),
         encode,
         uploads: join(values.home, "uploads"),

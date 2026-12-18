@@ -25,11 +25,11 @@ export function time(iso: string) {
   return Number.isNaN(d.getTime()) ? iso : d.toTimeString().slice(0, 5);
 }
 
-function emulatorNote(rig: RigStatus): string | undefined {
+function deviceNote(rig: RigStatus): string | undefined {
   const running = (rig.emulators ?? []).filter((e) => e.running);
-  if (running.length === 0) return "no emulators running";
-  const bytes = running.reduce((n, e) => n + (e.usedBytes ?? 0), 0);
-  return `emulators ${gb(bytes)} GB of it`;
+  if (running.length === 0) return "no devices running";
+  const bytes = running.reduce((n, e) => n + (e.usedBytes ?? e.expectedBytes ?? 0), 0);
+  return `devices ${gb(bytes)} GB of it`;
 }
 
 export function RigsScreen({ visible }: { visible: boolean }) {
@@ -122,7 +122,7 @@ export function RigsScreen({ visible }: { visible: boolean }) {
                   subtitle={`rig · up ${uptime(rig.uptimeS)}`}
                   memory={rig.memory}
                   cpu={rig.cpu}
-                  footnote={emulatorNote(rig)}
+                  footnote={deviceNote(rig)}
                 />
               </div>
               <p className={s.dim}>

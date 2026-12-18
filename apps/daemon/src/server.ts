@@ -14,8 +14,8 @@ import {
   bootGuard,
   capacity as capacityOf,
   type DeviceManager,
-  footprint,
-  looksLikeApk,
+  expectedBytes,
+  looksLikeZip,
   OpenError,
   type RawFrame,
   type Sampler,
@@ -26,6 +26,7 @@ import {
   type Activity,
   type AuditRecord,
   AvdName,
+  type Device,
   type DeviceList,
   encodeVideoFrame,
   type Hello,
@@ -450,7 +451,7 @@ export function createDaemon(opts: DaemonOptions) {
     };
   };
 
-  /** The rig's memory and how many emulators it holds; `avd` sizes the next one. */
+  /** The rig's memory and how many devices it holds; `avd` sizes the next one. */
   async function capacityNow(avd?: string) {
     const mgr = opts.devices?.manager;
     if (!mgr?.memory) return null;
@@ -459,12 +460,12 @@ export function createDaemon(opts: DaemonOptions) {
       mgr.memory().catch(() => []),
     ]);
     const running = mems.filter((m) => m.running);
-    const runningBytes = running.map((m) => m.usedBytes ?? footprint(m.configuredBytes));
+    const runningBytes = running.map((m) => m.usedBytes ?? expectedBytes(m));
     const next = avd
-      ? footprint(mems.find((m) => m.avd === avd)?.configuredBytes ?? null)
+      ? expectedBytes(mems.find((m) => m.avd === avd))
       : runningBytes.length > 0
         ? Math.round(runningBytes.reduce((a, b) => a + b, 0) / runningBytes.length)
-        : footprint(mems[0]?.configuredBytes ?? null);
+        : expectedBytes(mems[0]);
     return {
       memory,
       capacity: capacityOf({
@@ -576,11 +577,14 @@ export function createDaemon(opts: DaemonOptions) {
       }
       return reply({ ok: true, text: `Showing ${device.name}.` });
     }
-    if (action === "install") return install(req, avd, device.name, device.state);
+    if (action === "install") return install(req, device);
     return json({ ok: false, text: "unknown action" }, 404);
   }
 
-  async function install(req: Request, avd: string, name: string, state: string) {
+  async function install(req: Request, device: Device) {
+    const { avd, name, state } = device;
+    // An iOS build is a folder, so it travels zipped; an APK is already a zip.
+    const ios = device.platform === "ios";
     const mgr = opts.devices?.manager;
     const uploads = opts.devices?.uploads;
     if (!mgr || !uploads) return json({ ok: false, text: "no device manager" }, 404);
@@ -593,7 +597,7 @@ export function createDaemon(opts: DaemonOptions) {
     if (!req.body) return json({ ok: false, text: "empty body" }, 400);
 
     mkdirSync(uploads, { recursive: true, mode: 0o700 });
-    const path = join(uploads, `${randomBytes(12).toString("hex")}.apk`);
+    const path = join(uploads, `${randomBytes(12).toString("hex")}.${ios ? "zip" : "apk"}`);
     const audit = (ok: boolean) =>
       opts.audit?.({ action: "install", target: `${avd} (${mb(declared)})`, ok, ...byOf(req) });
     try {
@@ -612,9 +616,12 @@ export function createDaemon(opts: DaemonOptions) {
         file.write(chunk);
       }
       await file.end();
-      if (!head || !looksLikeApk(head)) {
+      if (!head || !looksLikeZip(head)) {
         audit(false);
-        return json({ ok: false, text: "That file is not an APK." }, 415);
+        return json(
+          { ok: false, text: ios ? "That file is not a zipped .app." : "That file is not an APK." },
+          415,
+        );
       }
       const r = await mgr.install(avd, path);
       audit(r.ok);

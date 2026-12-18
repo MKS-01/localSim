@@ -42,9 +42,12 @@ const startedAt = new Map<string, number>();
 /** lsimd gives up on a boot after this long (packages/devices bootTimeoutMs). */
 const BOOT_LIMIT_S = 180;
 
-function bootPhase(s: number): string {
-  if (s < 8) return "Starting the emulator";
-  if (s < 45) return "Android is booting";
+const isIos = (d: Device) => d.platform === "ios";
+const kindWord = (d: Device) => (isIos(d) ? "simulator" : "emulator");
+
+function bootPhase(d: Device, s: number): string {
+  if (s < 8) return `Starting the ${kindWord(d)}`;
+  if (s < 45) return `${isIos(d) ? "iOS" : "Android"} is booting`;
   if (s < 120) return "Still booting: a first boot can take two minutes";
   return `Taking longer than usual. lsimd stops trying at ${BOOT_LIMIT_S / 60} minutes`;
 }
@@ -74,14 +77,16 @@ function Progress({ d }: { d: Device }) {
     <div className={s.progress}>
       <div className={s.progressRow}>
         <Spinner />
-        <span role="status">{booting ? bootPhase(secs) : "Stopping the emulator"}</span>
+        <span role="status">{booting ? bootPhase(d, secs) : `Stopping the ${kindWord(d)}`}</span>
         <span className={s.progressTime} aria-hidden="true">
           {clock(secs)}
         </span>
       </div>
       <Stripe />
       {booting && (
-        <p className={s.hint}>Open appears here when Android is up. You can leave this page.</p>
+        <p className={s.hint}>
+          Open appears here when {isIos(d) ? "iOS" : "Android"} is up. You can leave this page.
+        </p>
       )}
     </div>
   );
@@ -142,10 +147,14 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
         </span>
       </div>
       <div className={s.cardSub}>
-        <span className={s.tagAndroid}>ANDROID</span>
+        {isIos(d) ? (
+          <span className={s.tagIos}>iOS</span>
+        ) : (
+          <span className={s.tagAndroid}>ANDROID</span>
+        )}
         {usb && <span className={s.tagPlain}>USB PHONE</span>}
         {d.postures && <span className={s.tagPlain}>FOLDABLE</span>}
-        {[d.api ? `API ${d.api}` : null, d.abi].filter(Boolean).join(" · ") || d.avd}
+        {[d.os ?? (d.api ? `API ${d.api}` : null), d.abi].filter(Boolean).join(" · ") || d.avd}
       </div>
       <div className={s.cardActions}>
         {running && (
@@ -312,9 +321,45 @@ function InstallRun({ run, onRetry }: { run: Run; onRetry: (() => void) | null }
   );
 }
 
+/** Idle simulators shown before "Show more": Xcode creates a dozen. */
+const IDLE_SIMULATORS = 3;
+
+/** Every device, with the simulators nobody is using folded away. */
+function DeviceCards({ devices, refresh }: { devices: Device[]; refresh: () => void }) {
+  const [all, setAll] = useState(false);
+  const idle = devices.filter((d) => isIos(d) && d.state === "off");
+  const hidden = new Set(all ? [] : idle.slice(IDLE_SIMULATORS).map((d) => d.avd));
+  return (
+    <ul className={s.cards}>
+      {devices
+        .filter((d) => !hidden.has(d.avd))
+        .map((d) => (
+          <DeviceCard key={d.avd} d={d} refresh={refresh} />
+        ))}
+      {idle.length > IDLE_SIMULATORS && (
+        <li className={`${s.card} ${s.cardMore}`}>
+          <button
+            type="button"
+            className={s.button}
+            aria-expanded={all}
+            onClick={() => setAll((v) => !v)}
+          >
+            {all ? "Show fewer simulators" : `Show ${hidden.size} more simulators`}
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** Which devices a build runs on, from its name: an .apk is Android, a zipped .app is iOS. */
+const platformOf = (name: string): Device["platform"] | null =>
+  /\.apk$/i.test(name) ? "android" : /\.zip$/i.test(name) ? "ios" : null;
+
 function Install({ devices }: { devices: Device[] }) {
-  const running = devices.filter((d) => d.state === "running");
   const [file, setFile] = useState<File | null>(null);
+  const fits = file && platformOf(file.name);
+  const running = devices.filter((d) => d.state === "running" && (!fits || d.platform === fits));
   const [target, setTarget] = useState("");
   const [drag, setDrag] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
@@ -335,9 +380,19 @@ function Install({ devices }: { devices: Device[] }) {
         text: "An .aab needs bundletool to install; that arrives with builds (M2). Use an .apk.",
       });
     }
-    if (!/\.apk$/i.test(f.name)) {
+    if (/\.ipa$/i.test(f.name)) {
       setFile(null);
-      return setResult({ ok: false, text: "Only .apk files install on Android." });
+      return setResult({
+        ok: false,
+        text: "An .ipa is built for a real iPhone. Build for a simulator and zip the .app.",
+      });
+    }
+    if (!platformOf(f.name)) {
+      setFile(null);
+      return setResult({
+        ok: false,
+        text: "Use an .apk for Android, or a .zip holding a simulator .app for iOS.",
+      });
     }
     if (f.size > MAX_BUILD_BYTES) {
       setFile(null);
@@ -368,7 +423,9 @@ function Install({ devices }: { devices: Device[] }) {
   const note = result
     ? `${result.text}`
     : running.length === 0
-      ? "Boot a device first: a build installs only on a running device."
+      ? fits
+        ? `Boot an ${fits === "ios" ? "iOS simulator" : "Android device"} first: this build installs only there.`
+        : "Boot a device first: a build installs only on a running device."
       : "Up to 512 MB. The build goes through this Mac's lsim proxy to the rig, installs as _lsim, and is audited.";
 
   return (
@@ -391,7 +448,9 @@ function Install({ devices }: { devices: Device[] }) {
         }}
       >
         <div className={s.dropText}>
-          <b>{drag ? "Drop to add this build" : (file?.name ?? "Drop an .apk here")}</b>
+          <b>
+            {drag ? "Drop to add this build" : (file?.name ?? "Drop an .apk or a zipped .app here")}
+          </b>
           <span className={s.dim}>
             {file
               ? `${(file.size / 1024 / 1024).toFixed(1)} MB · pick the device, then Install`
@@ -420,7 +479,7 @@ function Install({ devices }: { devices: Device[] }) {
             Choose file…
             <input
               type="file"
-              accept=".apk"
+              accept=".apk,.zip"
               className={s.srOnly}
               onChange={(e) => {
                 pick(e.target.files?.[0]);
@@ -515,10 +574,13 @@ export function DevicesScreen({
       <Problem
         art={<EmptyDeviceArt />}
         title="No devices on the rig yet"
-        text={`${rig} is linked, but lsimd lists no Android virtual devices.`}
+        text={`${rig} is linked, but lsimd lists no devices.`}
         steps={[
           <>
-            Serve the rig's AVDs: <code>lsim rig deploy --source emulator</code>
+            Serve the rig's devices: <code>lsim rig deploy --source emulator</code>
+          </>,
+          <>
+            For iOS, install Xcode on the rig, then run <code>lsim doctor</code>.
           </>,
           <>
             No AVD yet? Create one on the rig as _lsim with <code>avdmanager create avd</code>,
@@ -530,17 +592,7 @@ export function DevicesScreen({
   } else {
     body = (
       <>
-        <ul className={s.cards}>
-          {devices.map((d) => (
-            <DeviceCard key={d.avd} d={d} refresh={refresh} />
-          ))}
-          <li className={`${s.card} ${s.cardFuture}`}>
-            <b>iPhone simulator</b>
-            <div className={s.cardSub}>
-              <span className={s.tagIos}>iOS</span>arrives in M3
-            </div>
-          </li>
-        </ul>
+        <DeviceCards devices={devices} refresh={refresh} />
         <p className={s.dim}>
           Nothing starts on its own: each device stays off until you boot it. Boot and Stop run on
           the rig as _lsim and are written to its audit log.

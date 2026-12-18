@@ -13,7 +13,7 @@ Three hops carry a device's screen to a browser tab. Only the middle one is this
 |---|---|---|
 | Browser ↔ `lsim` proxy, on `127.0.0.1` | The viewer's page and `/api/*`, `/ws/stream` | Host and Origin checks, a `SameSite=Strict` session cookie (see the last section) |
 | **Proxy ↔ `lsimd`, this document** | HTTPS requests and one WebSocket, `/v1/*` | Mutual TLS 1.3, both keys pinned, every message schema-checked with a size limit |
-| `lsimd` ↔ the device | adb, the emulator's gRPC, scrcpy-server, all on the rig's loopback | Never leaves the rig; runs as `_lsim` |
+| `lsimd` ↔ the device | adb, the emulator's gRPC and scrcpy-server on the rig's loopback; `simctl` and `lsim-helper` as subprocesses for iOS | Never leaves the rig; runs as `_lsim` |
 
 Two kinds of traffic share the link. **Request and answer** (HTTP) lists devices, boots and stops
 them, installs a build and reads the rig's state. **The stream** (one WebSocket per viewer)
@@ -136,7 +136,7 @@ refused.
 }
 ```
 
-The rig's Android virtual devices. `avd` matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`;
+The rig's devices. `avd` is a device's id, an AVD name for an emulator, and matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`;
 `state` is `off`, `booting`, `running` or `stopping`. Nothing boots on its own: every
 device is `off` until a `boot`. `active` is the device most recently shown, where a new
 viewer starts, or `null`. Each viewer then picks its own over the stream (`select` below).
@@ -148,16 +148,21 @@ emulator) and an `avd` of `usb-` plus 8 hex digits, a hash of its serial: the se
 itself never leaves the rig. It is `running` when adb has it authorized and `off`
 otherwise, and then `detail` says why in words. `boot` and `stop` on it are refused.
 
+An iOS simulator has `platform: "ios"`, `kind: "simulator"`, `os` (such as `"iOS 27.0"`),
+`api: null` and an `avd` of `ios-<name>-<version>`, such as `ios-iphone-17e-27.0`. Only a rig
+with Xcode lists any. A viewer from before `"ios"` existed refuses the whole list, so update
+localSim on every Mac before starting this `lsimd` on a rig with Xcode.
+
 ### `POST /v1/devices/:avd/<action>`
 
 No body, except `install`. Every answer is `{ "ok": boolean, "text": string ≤ 500 }`.
 
 | Action | Does | Audited |
 |---|---|---|
-| `boot` | Starts the emulator headless, as `_lsim`; answers at once, `state` shows `booting` until Android has booted | `device.boot` |
+| `boot` | Starts the emulator or simulator headless, as `_lsim`; answers at once, `state` shows `booting` until it is up | `device.boot` |
 | `stop` | Stops it; if it was on the stream, the stream shows nothing | `device.stop` |
 | `select` | The older way: shows a running device on every connected viewer, each getting a `device` message and a key frame. A viewer now chooses for itself with the stream's `select` message | no |
-| `install` | Body: one APK, `Content-Length` required, at most 512 MiB, streamed to a private file, checked for the zip signature, installed with `adb install -r -t`, then deleted | `install` |
+| `install` | Body: one APK, or for iOS a zip holding one simulator `.app`. `Content-Length` required, at most 512 MiB, streamed to a private file, checked for the zip signature, installed with `adb install -r -t` or `simctl install`, then deleted | `install` |
 
 `boot` also checks the rig's memory (see `GET /v1/activity`). At the most the rig holds it
 answers `409` and refuses, even with `?confirm=1`, and audits the refusal. Between
@@ -166,6 +171,10 @@ action answer) and does nothing until the request is repeated with `?confirm=1`.
 
 Refusals: an unknown AVD → `404`; a device in the wrong state → `409`; `install` without
 `Content-Length` → `411`, over the limit → `413`, not a zip → `415`.
+
+An iOS zip is unpacked and checked first. These answer `409`: more than 2 GiB or 50,000
+entries unpacked, a link that leaves the archive, not exactly one `.app`, or a build for a
+real iPhone.
 
 ### `GET /v1/activity`
 
@@ -177,10 +186,10 @@ open. Nothing else polls it. `rig`, then:
   lsimd runs only while someone polls (it stops 6 s after the last request). `null` where
   macmon is not installed.
 - `memory`: the same `HostMemory` as `/v1/rig`.
-- `capacity`: `running`, `comfortable`, `max` emulators, and the numbers behind them
+- `capacity`: `running`, `comfortable`, `max` devices (emulators and simulators), and the numbers behind them
   (`footprintBytes`, `baselineBytes`, `reserveBytes`, `devicesBytes`, `totalBytes`). The sum
   is in `docs/PLAN.md`.
-- `workloads` (at most 32): `id`, `name`, `kind` (`emulator`, `usb`, `build`, `system`),
+- `workloads` (at most 32): `id`, `name`, `kind` (`emulator`, `simulator`, `usb`, `build`, `system`),
   `state`, `memBytes`, `cpuPct` (of one core), `gpuPct`, `stream` (`fps`, `mbps`, only
   for the device on the stream), `upS`. Only localSim's own workloads are named; everything
   else on the Mac is one `system` row. No serials, users, paths or process names.
@@ -200,9 +209,11 @@ Added in M0 step 5, both optional (an older lsimd leaves them out):
   − purgeable, cached = file-backed + purgeable; used = app + wired + compressed).
   `pressure` is `"normal" | "warn" | "critical"`, the kernel's
   `kern.memorystatus_vm_pressure_level`. When present, `memUsedBytes` is that used total.
-- `emulators`: up to 64 `{ avd, name, running, usedBytes, configuredBytes }`.
-  `usedBytes` is the emulator process's resident memory, null when off;
-  `configuredBytes` is the AVD's `hw.ramSize`, null if unset.
+- `emulators`: up to 64 `{ avd, name, running, usedBytes, configuredBytes, expectedBytes? }`,
+  simulators included. `usedBytes` is the emulator process's resident memory, or the summed
+  footprint of a simulator's processes; null when off, and for a simulator's first minute.
+  `configuredBytes` is the AVD's `hw.ramSize`, null if unset. `expectedBytes` is what a
+  simulator, which has no configured size, is counted as until it is measured.
 
 ## WebSocket `/v1/stream`
 
@@ -235,7 +246,7 @@ Text messages are JSON control messages. Binary messages are video frames, rig �
 | `rotate` | Mac → rig | `to`: `"portrait"` or `"landscape"` |
 | `posture` | Mac → rig | `to`: `"closed"`, `"half"` or `"open"`. Foldables only; any other device answers with an error `notice`. Audited |
 | `openUrl` | Mac → rig | `url`: up to 2000 characters, a scheme then no whitespace, quotes, backslashes or backticks |
-| `app` | Mac → rig | `action`: `launch`, `stop`, `clear` or `uninstall`; `package`: an Android application id (dot-separated identifiers, ≤ 128 chars) |
+| `app` | Mac → rig | `action`: `launch`, `stop`, `clear` or `uninstall`; `package`: an Android application id or iOS bundle id (≤ 128 chars; the device's adapter applies its platform's own rule). iOS refuses `clear` |
 | `notice` | rig → Mac | `level`: `info` or `error`; `text`: ≤ 500 characters. The answer to one `rotate`, `posture`, `openUrl` or `app`, sent to the viewer that asked; also sent to every viewer when the video source stops |
 | `select` | Mac → rig | `avd`: a running device to show on this connection only, or `null` for none. Others are unaffected. The answer is a `device` message; if the device is not running or can't open, a `notice` with the reason, and the viewer stays where it was |
 | `device` | rig → Mac | `avd`: the device this connection now shows, or `null`. Sent on connect (when the rig serves devices) and on every change |

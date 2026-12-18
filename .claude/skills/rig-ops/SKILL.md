@@ -41,13 +41,21 @@ has a matching `lsim doctor` check.
 | --------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Homebrew, Bun, JDK 21, Homebrew rsync, macmon, scrcpy-server (pinned) | Turn on Remote Login (System Settings › General › Sharing) |
 | Android cmdline-tools, emulator, platform-tools, system images, AVDs  | Accept the Android SDK licences; type the sudo password    |
-| The `_lsim` standard user that runs builds and emulators              | Sign in with an Apple ID to download Xcode (M3)            |
-| `pmset` so the rig doesn't sleep on power with the lid closed         | Grant Screen Recording (M3; only a person can)             |
-| Xcode licence, first launch, iOS runtimes (once Xcode exists)         | Turn on FileVault and the screen lock if they are off      |
+| The `_lsim` standard user that runs builds and emulators              | Sign in with an Apple ID to download Xcode (iOS only)      |
+| `pmset` so the rig doesn't sleep on power with the lid closed         | Xcode licence, first launch, iOS runtime (doctor says how) |
+| `lsim-helper`, built by `lsim rig deploy` when Xcode exists           | Turn on FileVault and the screen lock if they are off      |
 
 Never script around a macOS privacy prompt (TCC); tell the user which switch to flip.
 
 ## Traps
+
+- **Two Macs, one `/Users/Shared/localsim`.** `lsim rig deploy` from either Mac replaces the code
+  and restarts `lsimd` for both. Keep their checkouts in step, and don't deploy while the other
+  Mac is in use.
+- **Simulators as `_lsim`:** `cd /tmp && sudo -n -u _lsim env HOME=/var/lsim
+  DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun simctl …`. Without `sudo` you
+  get the owner's device set. `xcode-select` may point at the Command Line Tools, so always
+  set `DEVELOPER_DIR`.
 
 - macOS ships **openrsync**, not GNU rsync. Source sync relies on GNU rsync's filter
   rules, so provisioning installs Homebrew `rsync` and the sync code calls it by full

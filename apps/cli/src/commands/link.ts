@@ -22,6 +22,8 @@ import { buildViewer } from "../viewer-assets.ts";
 // Where things live. The rig's identity is _lsim's, in its 700 home.
 export const LOCAL_HOME = join(homedir(), ".lsim");
 const RIG_HOME = "/var/lsim/.lsim";
+/** Xcode on the rig, for iOS simulators. Optional. */
+const XCODE = "/Applications/Xcode.app/Contents/Developer";
 const RIG_CODE = "/Users/Shared/localsim";
 // The repo root, so commands work from any folder (rsync and git ls-files run here).
 const REPO = join(import.meta.dir, "../../../..");
@@ -265,6 +267,7 @@ export async function deployCommand(
               "--",
               "apps",
               "packages",
+              "native",
               "package.json",
               "bun.lock",
               "tsconfig.json",
@@ -288,6 +291,21 @@ export async function deployCommand(
         run: async () => {
           await must(rig, `cd ${RIG_CODE} && bun install --frozen-lockfile >/dev/null`);
           return "frozen lockfile";
+        },
+      },
+      {
+        title: "Build the iOS helper",
+        run: async () => {
+          // xcode-select may still point at the Command Line Tools, and changing it needs sudo.
+          const { stdout } = await sshShell(rig).run(
+            `test -d ${XCODE} && cd ${RIG_CODE}/native/lsim-helper && ` +
+              `DEVELOPER_DIR=${XCODE} swift build -c release 2>&1 | tail -1 || echo "no Xcode"`,
+          );
+          if (stdout.includes("no Xcode")) return "skipped: no Xcode, so no iOS simulators";
+          // Android works without it, so a failed build is reported, not fatal.
+          return stdout.includes("Build complete")
+            ? "built"
+            : "not built: iOS simulators will not open";
         },
       },
       {

@@ -77,10 +77,12 @@
   border-color: var(--accent-50);
 }
 
-.cardFuture {
+.cardMore {
   background: none;
   border-style: dashed;
   color: var(--dim);
+  align-items: flex-start;
+  justify-content: center;
 }
 
 .cardRow {

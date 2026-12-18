@@ -86,7 +86,7 @@ function position(el: HTMLElement, e: React.PointerEvent) {
   return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) };
 }
 
-// Browser keys the emulator understands by the same name; anything else is ignored.
+// Browser keys a device understands by the same name; anything else is ignored.
 const NAMED_KEYS = new Set([
   "Enter",
   "Backspace",
@@ -326,11 +326,11 @@ function ScreenEmpty() {
         </b>
         <p>
           {gaveUp
-            ? "The rig sent nothing after three reconnects. Android may still be starting its home screen, or the encoder on the rig stopped."
+            ? "The rig sent nothing after three reconnects. The device may still be starting its home screen, or the encoder on the rig stopped."
             : resyncs > 0
               ? `Reconnecting the stream to get a fresh picture (try ${resyncs} of 3).`
               : slow
-                ? "An emulator only sends a picture when its screen changes. Reconnecting to get the latest one."
+                ? "A device only sends a picture when its screen changes. Reconnecting to get the latest one."
                 : "Connecting to its screen and waiting for the first picture."}
         </p>
         {(slow || gaveUp) && (
@@ -505,6 +505,15 @@ function Notice() {
   );
 }
 
+/** Green is Android's alone; iOS wears the UI blue. */
+function PlatformTag({ platform }: { platform: Device["platform"] }) {
+  return platform === "ios" ? (
+    <span className={styles.tagIos}>iOS</span>
+  ) : (
+    <span className={styles.tagAndroid}>ANDROID</span>
+  );
+}
+
 /** The device the stream shows, from the last device list. */
 function useShownDevice() {
   const shown = useViewer((s) => s.shown);
@@ -548,6 +557,7 @@ function DeviceStage() {
   const s = STATUS[status];
   const live = status === "streaming";
   const landscape = width > height;
+  const ios = device?.platform === "ios";
   const recorder = useRecorder();
   const driving = useViewer((s) => s.driving);
   const [urlOpen, setUrlOpen] = useState(false);
@@ -572,10 +582,12 @@ function DeviceStage() {
         )}
         {device && (
           <>
-            <span className={styles.tagAndroid}>ANDROID</span>
+            <PlatformTag platform={device.platform} />
             {device.postures && <span className={styles.tagPlain}>FOLDABLE</span>}
             <span>
-              {[device.api ? `API ${device.api}` : null, device.abi].filter(Boolean).join(" · ")}
+              {[device.os ?? (device.api ? `API ${device.api}` : null), device.abi]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </>
         )}
@@ -584,11 +596,13 @@ function DeviceStage() {
         </span>
       </div>
       <div role="toolbar" aria-label="Device controls" className={styles.toolbar}>
-        <Tool
-          icon={<BackIcon />}
-          label="Back"
-          onClick={live ? () => send({ type: "key", key: "GoBack" }) : undefined}
-        />
+        {!ios && (
+          <Tool
+            icon={<BackIcon />}
+            label="Back"
+            onClick={live ? () => send({ type: "key", key: "GoBack" }) : undefined}
+          />
+        )}
         <Tool
           icon={<HomeIcon />}
           label="Home"
@@ -596,7 +610,7 @@ function DeviceStage() {
         />
         <Tool
           icon={<RecentsIcon />}
-          label="Recents"
+          label={ios ? "App switcher" : "Recents"}
           onClick={live ? () => send({ type: "key", key: "AppSwitch" }) : undefined}
         />
         <Tool
@@ -632,7 +646,10 @@ function DeviceStage() {
 }
 
 function Sidebar() {
-  const devices = useViewer((s) => s.devices) ?? [];
+  // Xcode creates a dozen simulators; the idle ones stay on the Devices page.
+  const devices = (useViewer((s) => s.devices) ?? []).filter(
+    (d) => d.platform !== "ios" || d.state !== "off",
+  );
   const shown = useViewer((s) => s.shown);
   return (
     <aside className={styles.sidebar} aria-label="Devices and tunnels">
@@ -658,8 +675,8 @@ function Sidebar() {
                 </span>
               </span>
               <span className={styles.deviceSub}>
-                <span className={styles.tagAndroid}>ANDROID</span>
-                {d.api ? `API ${d.api}` : d.avd}
+                <PlatformTag platform={d.platform} />
+                {d.os ?? (d.api ? `API ${d.api}` : d.avd)}
               </span>
             </button>
           );
@@ -745,6 +762,7 @@ function clock(t: number) {
 function Logs() {
   const logs = useViewer((s) => s.logs);
   const clearLogs = useViewer((s) => s.clearLogs);
+  const ios = useShownDevice()?.platform === "ios";
   const [filter, setFilter] = useState("");
   const [min, setMin] = useState<LogLine["level"]>("I");
   const box = useRef<HTMLDivElement>(null);
@@ -807,7 +825,11 @@ function Logs() {
       >
         {shown.length === 0 ? (
           <p className={styles.dim}>
-            {logs.length === 0 ? "Waiting for device logs…" : "No lines match the filter."}
+            {logs.length > 0
+              ? "No lines match the filter."
+              : ios
+                ? "Waiting for logs from apps you install. iOS's own are left out; print() does not reach the log, os_log and NSLog do."
+                : "Waiting for device logs…"}
           </p>
         ) : (
           shown.map((l, i) => (
@@ -825,13 +847,15 @@ function Logs() {
 }
 
 const PACKAGE = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
+const BUNDLE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)+$/;
 type AppAction = "launch" | "stop" | "clear" | "uninstall";
 
 function AppTab() {
   const [pkg, setPkg] = useState("dev.localsim.movieshelf");
   const [confirm, setConfirm] = useState<AppAction | null>(null);
   const live = useViewer((s) => s.stats?.status === "streaming");
-  const valid = PACKAGE.test(pkg);
+  const ios = useShownDevice()?.platform === "ios";
+  const valid = (ios ? BUNDLE_ID : PACKAGE).test(pkg);
   const run = (action: AppAction) => {
     setConfirm(null);
     send({ type: "app", action, package: pkg });
@@ -854,7 +878,7 @@ function AppTab() {
   return (
     <div className={styles.appTab}>
       <label htmlFor="pkg" className={styles.dim}>
-        Package
+        {ios ? "Bundle id" : "Package"}
       </label>
       <input
         id="pkg"
@@ -869,18 +893,19 @@ function AppTab() {
       />
       {!valid && (
         <span className={styles.bad}>
-          <StatusIcon kind="bad" /> Not a package name, e.g. com.example.app
+          <StatusIcon kind="bad" /> Not a {ios ? "bundle id" : "package name"}, e.g. com.example.app
         </span>
       )}
       <div className={styles.appActions}>
         {button("launch", "Launch")}
         {button("stop", "Force stop")}
-        {button("clear", "Clear data", true)}
+        {!ios && button("clear", "Clear data", true)}
         {button("uninstall", "Uninstall", true)}
       </div>
       <p className={styles.dim}>
-        Results appear under the device toolbar. Clear data and uninstall ask for a second click,
-        and every action is written to the rig's audit log.
+        Results appear under the device toolbar.{" "}
+        {ios ? "Uninstall asks" : "Clear data and uninstall ask"} for a second click, and every
+        action is written to the rig's audit log.
       </p>
     </div>
   );
@@ -1016,7 +1041,7 @@ export function App() {
       {page === "builds" && (
         <Placeholder
           title="Builds"
-          text="Sync your project to the rig, run its lsim.toml recipe there, and install the result. Arrives in M2; until then, install an .apk from the Devices page."
+          text="Sync your project to the rig, run its lsim.toml recipe there, and install the result. Arrives in M2; until then, install an .apk or a zipped simulator .app from the Devices page."
         />
       )}
       {page === "rigs" && <RigsScreen visible />}

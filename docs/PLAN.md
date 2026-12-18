@@ -3,6 +3,58 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-18 · Wi-Fi tried from a second Mac: too slow and laggy
+
+- **The user connected a second Mac over Wi-Fi and found it too slow and laggy to work with.**
+  The README now warns against it. **Wi-Fi mode is an experiment**, not a supported way to
+  work (the user's call): it stays opt-in behind `--lan`. Thunderbolt is the way to work, Ethernet
+  the fallback. The link's measured delay is in the LAN entry below.
+- **Cause, in part:** the radio's delay spikes (AWDL, in that entry). Not measured: how much our
+  stream adds. Video goes over TCP, so one lost packet holds up every frame behind it. WebRTC (M4) is the candidate fix.
+
+## 2026-12-18 · iOS simulators on the rig
+
+### Decided
+
+- **Simulators only. Real iPhones and iPads are out of scope** (the user's call): no device
+  signing, no `.ipa`, no USB iOS mirroring. This supersedes ".ipa" in the M3 roadmap line.
+- **Simulators run as `_lsim`, in its own device set**, with no login session. The owner's
+  simulators are separate and never listed.
+- **The screen comes from CoreSimulator's framebuffer surface**, pushed on every change, so
+  **Screen Recording is not needed** and that manual step is gone. Rejected: ScreenCaptureKit
+  on Simulator.app (needs a login session and the permission) and `simctl io recordVideo`
+  (no input, and it writes a movie container).
+- **`lsim-helper` encodes the picture itself** (VideoToolbox, surface to H.264 with no trip
+  through `lsimd`), and speaks scrcpy's framing so one tested parser reads phones and
+  simulators. Android emulators stay on ffmpeg for now.
+- **All private API is in one Objective-C target, `SimBridge`**, loaded at run time with each
+  lookup checked: an Xcode that changed it gives an error message, not a crash. Read from and
+  checked against Xcode 27.1.
+- **A simulator counts as 10 GiB until it has run for a minute**, then as measured. Measured on
+  the rig with iOS 27.0 on an iPhone 17e: 14 GB of system memory came back on shutdown after a
+  first boot, and 8 to 12 GB is held once settled, over some 280 processes. A 32 GB rig holds two.
+- **Logs show installed apps only**, plus Apple's own lines inside them when they are errors.
+  iOS logs about 900 lines a second on its own. `print()` does not reach the system log.
+- **Installs take a zipped `.app`**, unpacked and checked before `simctl` sees it. `file:` URLs
+  are refused, since a simulator shares the rig's file system.
+- **Xcode is optional.** Without it the rig lists no simulators and `lsim doctor` still says ready.
+
+### Acceptance
+
+1. The rig's simulators are listed beside the Android devices, tagged iOS.
+2. Boot and Stop work from the viewer, under the same memory guard and audit log.
+3. Live screen, touch, typing, Home, app switcher and rotate.
+4. Open URL, launch, stop, uninstall, and the app's logs.
+5. A zipped simulator `.app` installs; device builds and hostile archives are refused.
+6. Everything runs as `_lsim`; a rig without Xcode behaves as before.
+7. `lsim doctor` checks Xcode, and `lsim rig deploy` builds the helper.
+
+Checked on the rig from a script and headless Chrome: boot 34 s the first time and 4 s after,
+taps landing on the exact point in both orientations, and every action and refusal above.
+**Still to do by hand:** using one in the browser, and glass-to-glass latency, which is not
+measured. **Not built:** pinch, the iPhone Duo's fold, and recipes that run `xcodebuild` (M2's
+builds).
+
 ## 2026-12-18 · Loading, progress and icon states in the viewer
 
 - **Four patterns, one icon set** (plan canvas board 18): a skeleton for a page's first
@@ -351,7 +403,8 @@ those numbers, and `lsimd`'s boot guard does the check. The fields stay on `/v1/
   logcat; remote adb; replace ffmpeg with the Swift encoder.
 - **M2 · builds:** lsim.toml recipes, rsync, warm Gradle, .apk/.aab, install and QR; a
   dev-server tunnel; the NitroUI sample running on the rig.
-- **M3 · iOS:** the Swift helper for simulator frames and HID; xcodebuild archive and .ipa.
+- **M3 · iOS simulators:** the Swift helper for simulator frames and HID (built, 2026-12-18);
+  `xcodebuild` recipes follow builds. Real iOS devices are out of scope.
 - **M4 · reach:** LAN rigs, several rigs, MCP for agents, WebRTC,
   a React Native sample.
 

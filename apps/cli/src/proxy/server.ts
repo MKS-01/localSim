@@ -211,7 +211,7 @@ export function createProxy(opts: ProxyOptions) {
         method: "POST",
         body: req.body,
         headers: {
-          "content-type": "application/vnd.android.package-archive",
+          "content-type": "application/octet-stream",
           "content-length": String(length),
           ...fromHeader(),
         },

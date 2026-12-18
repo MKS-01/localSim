@@ -180,28 +180,3 @@ export function usbDevices(o: UsbOptions): DeviceManager {
     },
   };
 }
-
-/** Emulators and phones as one list; a phone's id says which manager owns it. */
-export function combineDevices(emulators: DeviceManager, usb: DeviceManager): DeviceManager {
-  const owner = (id: string) => (id.startsWith("usb-") ? usb : emulators);
-  return {
-    async list() {
-      const [a, b] = await Promise.all([emulators.list(), usb.list().catch(() => [])]);
-      return [...a, ...b];
-    },
-    async memory() {
-      return (await emulators.memory?.()) ?? [];
-    },
-    async workloads() {
-      const [a, b] = await Promise.all([
-        emulators.workloads?.() ?? [],
-        usb.workloads?.().catch(() => []) ?? [],
-      ]);
-      return [...a, ...b];
-    },
-    boot: (id) => owner(id).boot(id),
-    stop: (id) => owner(id).stop(id),
-    open: (id) => owner(id).open(id),
-    install: (id, apk) => owner(id).install(id, apk),
-  };
-}

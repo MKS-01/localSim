@@ -65,7 +65,7 @@ export async function deviceAction(
 
 export const MAX_BUILD_BYTES = LIMITS.installBytes;
 
-/** Uploads one APK; XHR rather than fetch, because only XHR reports upload progress. */
+/** Uploads one build; XHR rather than fetch, because only XHR reports upload progress. */
 export function installBuild(
   avd: string,
   file: File,
@@ -74,7 +74,7 @@ export function installBuild(
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/devices/${encodeURIComponent(avd)}/install`);
-    xhr.setRequestHeader("content-type", "application/vnd.android.package-archive");
+    xhr.setRequestHeader("content-type", "application/octet-stream");
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.onload = () => {
       try {

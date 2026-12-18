@@ -101,7 +101,7 @@ function Slots({ c, devices }: { c: Capacity; devices: Workload[] }) {
 }
 
 function CapacityPanel({ c, workloads }: { c: Capacity; workloads: Workload[] }) {
-  const devices = workloads.filter((w) => w.kind === "emulator");
+  const devices = workloads.filter((w) => w.kind === "emulator" || w.kind === "simulator");
   const part = (n: number) => ({ width: `${Math.min(100, (n / c.totalBytes) * 100)}%` });
   const free = Math.max(0, c.totalBytes - c.baselineBytes - c.devicesBytes - c.reserveBytes);
   const room =
@@ -131,8 +131,8 @@ function CapacityPanel({ c, workloads }: { c: Capacity; workloads: Workload[] })
           </div>
         </div>
         <p className={a.sub}>
-          {room} Estimated from memory: about {gb(c.footprintBytes)} GB per emulator. USB phones
-          never take a slot.
+          {room} Estimated from memory: about {gb(c.footprintBytes)} GB for the next device. USB
+          phones never take a slot.
         </p>
       </div>
       <div className={s.section}>
@@ -159,12 +159,14 @@ function CapacityPanel({ c, workloads }: { c: Capacity; workloads: Workload[] })
 
 const KIND: Record<Workload["kind"], string> = {
   emulator: "EMULATOR",
+  simulator: "SIMULATOR",
   usb: "USB PHONE",
   build: "BUILD",
   system: "SYSTEM",
 };
 const TAG: Record<Workload["kind"], string> = {
   emulator: s.tagAndroid ?? "",
+  simulator: s.tagIos ?? "",
   usb: s.tagPlain ?? "",
   build: s.tagPlain ?? "",
   system: s.tagPlain ?? "",

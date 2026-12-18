@@ -119,6 +119,6 @@ export function freePorts(used: readonly number[]): EmulatorPorts | null {
 }
 
 /** An APK is a zip: refuse anything else before adb sees it. */
-export function looksLikeApk(head: Uint8Array): boolean {
+export function looksLikeZip(head: Uint8Array): boolean {
   return head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
 }

@@ -41,7 +41,8 @@ export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
         <>
           <code>lsim rig setup</code> installs Homebrew, Bun, a JDK, the Android SDK and the{" "}
           <code>_lsim</code> user, and keeps the rig awake. Then <code>lsim doctor</code>. It lists
-          the few things only you can do at the rig (SDK licences, sudo once, FileVault).
+          the few things only you can do at the rig (SDK licences, sudo once, FileVault). For iOS
+          simulators, install Xcode on the rig too.
         </>
       ),
       done: seen.linked,

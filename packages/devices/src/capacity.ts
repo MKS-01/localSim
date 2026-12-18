@@ -1,4 +1,4 @@
-import type { Capacity, MemoryPressure } from "@localsim/protocol";
+import type { Capacity, DeviceMemory, MemoryPressure } from "@localsim/protocol";
 
 const GIB = 1024 ** 3;
 // Assumed until measured on the rig; the sum is in docs/PLAN.md. Memory pressure, read
@@ -11,17 +11,22 @@ export const RESERVE_BYTES = 8 * GIB; // what a Gradle build needs beside the de
 export const footprint = (avdRamBytes: number | null): number =>
   (avdRamBytes ?? 4 * GIB) + OVERHEAD_BYTES;
 
+/** The same for any device: a simulator says itself, having no configured size. */
+export const expectedBytes = (
+  m: Pick<DeviceMemory, "configuredBytes" | "expectedBytes"> | undefined,
+): number => m?.expectedBytes ?? footprint(m?.configuredBytes ?? null);
+
 export interface CapacityInput {
   totalBytes: number;
-  /** Memory held by each running or booting emulator: measured, else its estimate. */
+  /** Memory held by each running or booting device: measured, else its estimate. */
   runningBytes: readonly number[];
-  /** What the next emulator is expected to take. */
+  /** What the next device is expected to take. */
   nextBytes: number;
   pressure: MemoryPressure;
 }
 
 /**
- * How many emulators the rig holds. Comfortable leaves a build's reserve free; max leaves
+ * How many devices the rig holds. Comfortable leaves a build's reserve free; max leaves
  * none. Footprints are summed, not counted, so a foldable takes more than a phone.
  */
 export function capacity(i: CapacityInput): Capacity {

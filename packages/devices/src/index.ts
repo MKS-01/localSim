@@ -13,7 +13,7 @@ export {
   emulatorArgs,
   freePorts,
   listAvds,
-  looksLikeApk,
+  looksLikeZip,
   parseAvdConfig,
   parseRamSize,
 } from "./android/avd.ts";
@@ -30,7 +30,6 @@ export {
   touchMessage,
 } from "./android/scrcpy.ts";
 export {
-  combineDevices,
   parseUsbPhones,
   type UsbOptions,
   usbDevices,
@@ -41,11 +40,18 @@ export {
   bootGuard,
   type CapacityInput,
   capacity,
+  expectedBytes,
   footprint,
   OVERHEAD_BYTES,
   RESERVE_BYTES,
 } from "./capacity.ts";
+export { combineDevices } from "./combine.ts";
 export { macmonSampler, parseMacmon, type Sampler } from "./hardware.ts";
+export { unpackApp } from "./ios/app.ts";
+export { hidKey, simInput } from "./ios/input.ts";
+export { parseSimLog } from "./ios/logs.ts";
+export { type IosOptions, iosDevices, SIMULATOR_BYTES } from "./ios/manager.ts";
+export { parseSimulators, simAppArgs, simUrlArgs } from "./ios/simctl.ts";
 export {
   type DeviceActions,
   type DeviceInput,

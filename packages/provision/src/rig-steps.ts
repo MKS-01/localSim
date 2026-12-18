@@ -6,6 +6,8 @@ export const LSIM_HOME = "/var/lsim";
 export const ANDROID_SDK = "/opt/homebrew/share/android-commandlinetools";
 /** The pinned scrcpy-server for real phones; lsimd pushes it to the phone it mirrors. */
 export const SCRCPY_JAR = `/opt/homebrew/share/lsim/scrcpy-server-v${SCRCPY_VERSION}.jar`;
+/** Xcode is the user's own download (it needs an Apple ID); only iOS simulators use it. */
+export const XCODE_DEV = "/Applications/Xcode.app/Contents/Developer";
 export const JAVA_HOME = "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home";
 export const FORMULAE = ["bun", "rsync", "openjdk@21", "macmon"] as const;
 const FORMULA_SOURCE: Record<(typeof FORMULAE)[number], string> = {
@@ -242,6 +244,34 @@ export function rigSteps(cfg: RigConfig): Step[] {
           `  ssh ${cfg.host} cat .lsim/sudo/system.sh`,
           "then run it:",
           `  ${ssh("sudo bash ~/.lsim/sudo/system.sh")}`,
+        ],
+      },
+    },
+    {
+      id: "xcode",
+      title: "Xcode (for iOS simulators, optional)",
+      async check(sh) {
+        // Android needs none of this, so a rig without Xcode is still ready.
+        if (!(await succeeds(sh, `test -d ${XCODE_DEV}`))) {
+          return { ok: true, detail: "not installed: Android only" };
+        }
+        const xcode = `DEVELOPER_DIR=${XCODE_DEV} xcrun`;
+        if (!(await succeeds(sh, `${xcode} xcodebuild -checkFirstLaunchStatus`))) {
+          return { ok: false, detail: "first launch not finished" };
+        }
+        const runtimes = (await sh.run(`${xcode} simctl list runtimes`)).stdout;
+        const ios = [...runtimes.matchAll(/^iOS ([\d.]+)/gm)].map((m) => m[1]);
+        return ios.length > 0
+          ? { ok: true, detail: `iOS ${ios.join(", ")}` }
+          : { ok: false, detail: "no iOS runtime" };
+      },
+      fix: {
+        kind: "manual",
+        instructions: [
+          "Accept Xcode's licence and finish its first launch, then add the iOS runtime:",
+          `  ${ssh(`sudo ${XCODE_DEV}/usr/bin/xcodebuild -license accept`)}`,
+          `  ${ssh(`sudo ${XCODE_DEV}/usr/bin/xcodebuild -runFirstLaunch`)}`,
+          `  ${ssh(`${XCODE_DEV}/usr/bin/xcodebuild -downloadPlatform iOS`)}`,
         ],
       },
     },

@@ -17,7 +17,8 @@ list's one home; what is still to come is in its "Roadmap" and `docs/PLAN.md`. T
 | Mac     | M5 Pro, 48 GB             | `lsim` CLI, the browser viewer, the user's dev server (Metro etc.) |
 | Rig     | MacBook Pro M1 Pro, 32 GB | `lsimd`, emulators, simulators, builds                             |
 
-- Link: Thunderbolt Bridge (plain IP) by default; the local network (Wi-Fi, Ethernet) is
+- Link: Thunderbolt Bridge (plain IP) by default. Wi-Fi is an experiment only (too laggy to
+  work on); don't tune for it or recommend it. The local network (Wi-Fi, Ethernet) is
   an opt-in (`--lan` on `lsim pin` and `lsim rig deploy`) on the same code path, so never
   write code that assumes Thunderbolt. `HostName` in `~/.ssh/config` picks the address.
 - One rig serves two Macs by default (`--max-macs`, `LSIM_MAX_MACS`; one constant,
@@ -48,12 +49,12 @@ apps/viewer/           React 19 on Bun's bundler, served through the proxy; desk
 packages/protocol/     the wire contract: message schemas, versions, size limits; depends on nothing
 packages/security/     identity keys (Keychain), mTLS pinning, numeric-comparison pairing, scopes, Origin checks
 packages/link/         Bonjour discovery and announcement (_lsim._tcp); bridge detection, tunnels and remote adb to come, all inside the TLS channel
-packages/devices/      DeviceAdapter port; android/ (emulator gRPC + adb, USB phones via scrcpy), capacity, macmon sampler; ios/ (M3)
+packages/devices/      DeviceAdapter port; android/ (emulator gRPC + adb, USB phones via scrcpy), ios/ (simulators: simctl + lsim-helper), combine, capacity, macmon sampler
 packages/stream/       encoder bridge, H.264 Annex-B framing, scrcpy packet parser (holds the pinned scrcpy-server version and SHA-256)
 packages/builds/       lsim.toml parser, rsync sync, recipe runner, artifact store
 packages/provision/    lsim rig setup + doctor checks: idempotent steps (brew, Bun, JDK, macmon, Android SDK, scrcpy-server, _lsim user, pmset)
 packages/design-tokens/  platform pair: UI blue #4da3ff, Android green #3ddc84 (Android only), success teal #2fc7c7
-native/lsim-helper/    Swift package: VideoToolbox encoder; simulator capture + HID (M3). Private Apple APIs live only here
+native/lsim-helper/    Swift package: simulator screen, H.264 encoder, HID input, memory use. Private Apple APIs live only in its SimBridge target
 tests/e2e/            end-to-end tests: the one place both apps meet (proxy -> lsimd on loopback)
 samples/nitro-sample/  NitroUI sample app + its lsim.toml: the test fixture, not part of the tool
 scripts/               one-off helpers (bridge check, iperf3)
@@ -114,6 +115,7 @@ first public push.
 - Keep tests lean: one test per behaviour or refusal, in the file that already covers
   that area. No case matrices, no tests of what the type checker or a schema already
   proves, no test per helper. Merge assertions into an existing test before adding one.
+- **Real iOS devices are out of scope**: simulators only. Don't propose `.ipa` or device signing.
 - Sample names use NATO callsigns (`rig-alpha`, `rig-bravo`), never real names.
 - Viewer UI follows Ghost (`/mks:ghost-design`) through `packages/design-tokens` only:
   no raw hex in components.
