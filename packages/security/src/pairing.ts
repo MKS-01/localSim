@@ -180,6 +180,8 @@ export function openPairing(o: PairingOptions) {
             if (req.headers.has("origin")) return new Response("refused", { status: 403 });
             if (new URL(req.url).pathname !== "/v1/pair")
               return new Response(null, { status: 404 });
+            // One Mac at a time; the others keep trying until the slot is free.
+            if (current || over) return new Response("busy", { status: 503 });
             const data = { abort: new AbortController(), rigNonce: nonce(), revealed: false };
             return server.upgrade(req, { data })
               ? undefined

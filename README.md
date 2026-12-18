@@ -31,7 +31,7 @@
 </p>
 
 ```bash
-lsim        # a menu: doctor, rig setup, scan, pin, rig deploy, open
+lsim        # a menu: pair, doctor, rig setup, scan, pin, rig deploy, open
 ```
 
 > [!NOTE]
@@ -55,8 +55,8 @@ as if the device were local, and your own machine stays quiet.
 
 ## Get started
 
-You need two Apple silicon Macs, joined by Thunderbolt 4 or newer, and
-[Bun](https://bun.sh) on yours.
+You need two Apple silicon Macs, joined by Thunderbolt 4 or newer, with
+[Bun](https://bun.sh) on both.
 
 ```bash
 git clone https://github.com/MKS-01/localSim && cd localSim
@@ -118,9 +118,11 @@ A rig can serve a second Mac over Wi-Fi, with the same mutual TLS. Each Mac pick
 device; on a shared one the Mac on Thunderbolt drives and the other watches, shown as VIEW ONLY.
 
 ```bash
-lsim pin --lan && lsim rig deploy --lan --source emulator    # on your Mac
-lsim pair --on-rig --lan                                     # on the rig
-lsim pair --lan --as mac-bravo && lsim open                  # on the second Mac
+lsim pin --lan                                 # on your Mac
+lsim pair --on-rig --lan                       # on the rig
+lsim pair --lan --as mac-bravo                 # on the second Mac
+lsim rig deploy --lan --source emulator        # on your Mac: restarts lsimd, which lets it in
+lsim open                                      # on the second Mac
 ```
 
 ## Security

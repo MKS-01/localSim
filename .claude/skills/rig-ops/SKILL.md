@@ -24,10 +24,11 @@ This session runs on the **Mac**. A command run here did not run on the rig.
 - Pairing a Mac: `lsim pair --on-rig` in a terminal on the rig (it refuses over SSH), then
   `lsim pair` on the Mac. A rig that already has a deploy but no clone can run it as
   `bun /Users/Shared/localsim/apps/cli/src/index.ts pair --on-rig`. `lsim pair` never edits an
-  existing `Host` entry. The user does this: it needs a person at both keyboards.
+  existing `Host` entry: its own settings are in `~/.lsim/rigs/<rig>.ssh`, included at the top of
+  `~/.ssh/config`, so they win; `HostName` stays the user's. The user does this: it needs a person at both keyboards.
 - Two Macs on one rig (default limit 2; `--max-macs`): the second Mac pairs with
   `lsim pair --lan --as <its own name>` while the rig runs `lsim pair --on-rig --lan`. The first
-  Mac must have run `lsim pin --lan` and `lsim rig deploy --lan` so `lsimd` listens on the
+  Mac must have run `lsim pin --lan`, and runs `lsim rig deploy --lan` after the second has paired, so `lsimd` listens on the
   network and announces itself. A name another Mac holds is refused; the rig's certificate
   only gains addresses, and a pin that changes it says to re-pin the others. The Mac on the
   Thunderbolt drives a shared device; the rest watch.

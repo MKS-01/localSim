@@ -134,6 +134,7 @@ export async function pinCommand(
   let macCert = "";
   let rigCert = "";
   let rigCertBefore = "";
+  let isNew = false;
   return runTasks(
     { command: "pin", right: `${rig} · as ${name}` },
     [
@@ -169,6 +170,7 @@ export async function pinCommand(
               `Another Mac is already pinned to ${rig} as ${name}. Name this one: lsim pin --as <callsign>`,
             );
           }
+          isNew = !held.trim();
           // A new name past the limit is refused before the rig changes.
           const pinned = (
             await must(rig, `${AS_LSIM} sh -c 'ls ${RIG_HOME}/peers 2>/dev/null || true'`)
@@ -227,6 +229,8 @@ export async function pinCommand(
         ...(rigCertBefore.trim() && rigCertBefore.trim() !== rigCert.trim()
           ? [`The rig's certificate changed: run lsim pin on each other Mac pinned to ${rig}.`]
           : []),
+        // lsimd reads the pinned Macs when it starts.
+        ...(isNew ? ["Next: lsim rig deploy, so lsimd lets this Mac in."] : []),
       ],
     }),
   );

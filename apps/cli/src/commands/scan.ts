@@ -19,17 +19,12 @@ export function hasHost(config: string, alias: string): boolean {
 }
 
 /** The ssh config entry for the rig; the address and names are checked, so nothing can inject a line. */
-export function sshBlock(
-  alias: string,
-  ip: string,
-  account?: string,
-  extra: readonly string[] = [],
-): string {
+export function sshBlock(alias: string, ip: string, account?: string): string {
   if (!ALIAS.test(alias)) throw new Error("the rig's name is not a valid ssh alias");
   if (!IPV4.test(ip)) throw new Error("not an IPv4 address");
   if (account !== undefined && !ACCOUNT.test(account))
     throw new Error("--user is not an account name");
-  return `\nHost ${alias}\n  HostName ${ip}\n${account ? `  User ${account}\n` : ""}${extra.map((l) => `  ${l}\n`).join("")}`;
+  return `\nHost ${alias}\n  HostName ${ip}\n${account ? `  User ${account}\n` : ""}`;
 }
 
 function reachable(ip: string, port: number): Promise<boolean> {

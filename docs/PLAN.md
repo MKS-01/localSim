@@ -24,6 +24,9 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
   way to swap certificates inside pairing.
 - **The pairing listener is the one endpoint without a pinned key**, so it is a separate process
   and port that exists only while open, and `lsimd`'s TLS is untouched.
+- **Pairing's ssh settings live in lsim's own file**, included at the top of `~/.ssh/config`, so
+  the proven host key wins over an older entry or a lax `Host *`. `HostName` stays in the user's
+  entry, since it picks the link. Rejected: editing the user's entry.
 - **Only a person in a terminal can pair**, and the rig side refuses to open over SSH.
 - **Not built:** unpairing with one command, and scopes per Mac.
 - **Not checked on hardware yet:** a new rig from start to finish, and `--lan`.

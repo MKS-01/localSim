@@ -50,6 +50,7 @@ export const PairReveal = z.strictObject({ type: z.literal("pair.reveal"), nonce
 export const PairResult = z.strictObject({
   type: z.literal("pair.result"),
   ok: z.boolean(),
-  text: z.string().max(200),
+  /** Printable only: it reaches a terminal before anyone has vouched for the sender. */
+  text: z.string().regex(/^[ -~]{0,200}$/),
 });
 export type PairResult = z.infer<typeof PairResult>;

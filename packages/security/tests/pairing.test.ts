@@ -65,7 +65,7 @@ test("reconnecting for another code is limited too, and a second Mac waits its t
   const r = rig(never);
   for (let i = 0; i < PAIR_LIMITS.tries; i++) {
     const s = await startPairing(r.url, mac);
-    if (i === 0) expect(startPairing(r.url, mac)).rejects.toThrow();
+    if (i === 0) await expect(startPairing(r.url, mac)).rejects.toThrow(/not open/);
     await Bun.sleep(50);
     s.result.catch(() => {});
     s.close();
@@ -134,7 +134,10 @@ test("refuses a web page, an unknown message and an oversized one", async () => 
     tls: { rejectUnauthorized: false },
   });
   expect(page.status).toBe(403);
-  for (const bad of [JSON.stringify({ type: "pair.other" }), "x".repeat(5000)]) {
+  for (const bad of [
+    JSON.stringify({ type: "pair.other" }),
+    `${JSON.stringify({ type: "pair.hello", v: 1, ...mac })}${" ".repeat(5000)}`,
+  ]) {
     const ws = new WebSocket(r.url, { tls: { rejectUnauthorized: false } });
     let replies = 0;
     ws.onmessage = () => {

@@ -38,12 +38,15 @@ export function pairingAddresses(
   lan: boolean,
   interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces(),
 ): string[] {
-  return Object.entries(interfaces)
-    .filter(([name]) => /^bridge\d+$/.test(name) || (lan && /^en\d+$/.test(name)))
-    .flatMap(([, addrs]) => addrs ?? [])
-    .filter((a) => a.family === "IPv4" && !a.address.startsWith("169.254."))
-    .map((a) => a.address)
-    .slice(0, 4);
+  return (
+    Object.entries(interfaces)
+      // Only bridge0 is Thunderbolt: bridge100 and up are Internet Sharing and VMs.
+      .filter(([name]) => name === "bridge0" || (lan && /^en\d+$/.test(name)))
+      .flatMap(([, addrs]) => addrs ?? [])
+      .filter((a) => a.family === "IPv4" && !a.address.startsWith("169.254."))
+      .map((a) => a.address)
+      .slice(0, 4)
+  );
 }
 
 /** "type base64" from a public key file: its comment (often a name or email) is dropped. */
@@ -64,14 +67,28 @@ export function authorize(sshDir: string, mac: Pick<PairHello, "name" | "sshKey"
   chmodSync(file, 0o600);
 }
 
-/** The ssh config lines that tie the alias to the host key the code covered. */
-export function trustLines(rig: string, identityFile?: string): string[] {
+/** First line of ~/.ssh/config, so what pairing proved wins over any older entry or Host *. */
+export const SSH_INCLUDE = "Include ~/.lsim/rigs/*.ssh";
+
+/** lsim's own ssh settings for a paired rig: its account, and only the host key the code covered. */
+export function trustBlock(rig: string, account: string, identityFile?: string): string {
   return [
-    `HostKeyAlias lsim-${rig}`,
-    `UserKnownHostsFile ~/.lsim/rigs/${rig}.known_hosts`,
-    "StrictHostKeyChecking yes",
-    ...(identityFile ? [`IdentityFile ${identityFile}`] : []),
-  ];
+    `Host ${rig}`,
+    `  User ${account}`,
+    `  HostKeyAlias lsim-${rig}`,
+    `  UserKnownHostsFile ~/.lsim/rigs/${rig}.known_hosts`,
+    "  StrictHostKeyChecking yes",
+    ...(identityFile ? [`  IdentityFile ${identityFile}`] : []),
+    "",
+  ].join("\n");
+}
+
+/** The user's ssh config with lsim's include on top and, if the rig is new, its address. */
+export function withRig(config: string, rig: string, ip: string): string {
+  const entry = hasHost(config, rig) ? "" : sshBlock(rig, ip);
+  const gap = entry && config && !config.endsWith("\n") ? "\n" : "";
+  const top = config.split("\n").includes(SSH_INCLUDE) ? "" : `${SSH_INCLUDE}\n\n`;
+  return top + config + gap + entry;
 }
 
 async function ask(question: string, signal?: AbortSignal): Promise<string> {
@@ -166,6 +183,7 @@ export async function pairOnRigCommand(rig: string, lan: boolean): Promise<numbe
   const binds = pairingAddresses(lan);
   if (binds.length === 0) throw new Error("This Mac has no address to pair on.");
 
+  let wrong = 0;
   const pairing = openPairing({
     binds,
     port: PAIR_PORT,
@@ -179,20 +197,24 @@ export async function pairOnRigCommand(rig: string, lan: boolean): Promise<numbe
         signal,
       ),
     refused: (name) => {
+      wrong += 1;
       audit(name, false);
       console.log("That is not the code.");
     },
     accept: async (mac) => {
-      let ok = false;
+      // Logged first: if it can't be logged, nobody is let in.
+      audit(mac.name, true);
       try {
         authorize(join(homedir(), ".ssh"), mac);
-        ok = true;
-      } finally {
-        audit(mac.name, ok);
+      } catch (e) {
+        audit(mac.name, false);
+        throw e;
       }
     },
   });
   const announce = lan ? advertise(rig, PAIR_PORT, PAIR_SERVICE) : undefined;
+  // Ctrl+C at the prompt exits from here, and must not leave the announcement running.
+  process.once("exit", () => announce?.stop());
   printCard({
     tone: "info",
     title: `${rig} is open for pairing for 2 minutes`,
@@ -208,6 +230,8 @@ export async function pairOnRigCommand(rig: string, lan: boolean): Promise<numbe
     });
     return 0;
   }
+  // Closed by reconnects rather than wrong codes: that is what an attack looks like.
+  if (end.why === "tries" && wrong < PAIR_LIMITS.tries) audit("too many reconnects", false);
   throw new Error(
     {
       expired: "The two minutes are up and no Mac was paired. Run it again.",
@@ -229,12 +253,15 @@ interface MacKey {
 /** The key SSH would offer this rig, or one made for lsim when this Mac has none. */
 function macSshKey(rig: string): MacKey {
   const config = Bun.spawnSync(["ssh", "-G", rig]).stdout.toString();
+  const agent = Bun.spawnSync(["ssh-add", "-L"]).stdout.toString();
   const files = [...config.matchAll(/^identityfile (.+)$/gm)].map((m) =>
     (m[1] ?? "").replace(/^~/, homedir()),
   );
   for (const f of files.sort((a, b) => Number(/ed25519$/.test(b)) - Number(/ed25519$/.test(a)))) {
     try {
-      return { sshKey: keyOnly(readFileSync(`${f}.pub`, "utf8")), save() {} };
+      const sshKey = keyOnly(readFileSync(`${f}.pub`, "utf8"));
+      // A .pub alone is no use unless ssh-agent holds its private half.
+      if (existsSync(f) || agent.includes(sshKey)) return { sshKey, save() {} };
     } catch {}
   }
   const own = join(LOCAL_HOME, "ssh_ed25519");
@@ -274,22 +301,22 @@ async function findPairing(rig: string, lan: boolean): Promise<string | null> {
   return linkVia(ip) === "Thunderbolt" ? ip : RIG_IP;
 }
 
-/** Saves the rig's host key and, unless the alias exists already, its ssh config entry. */
+/** Saves what the code proved. Returns whether ~/.ssh/config gained an entry for the rig. */
 function saveRig(ip: string, offer: PairOffer, identityFile?: string): boolean {
   const { rig, account, hostKey } = offer;
+  const file = (ext: string) => join(LOCAL_HOME, "rigs", `${rig}.${ext}`);
   mkdirSync(join(LOCAL_HOME, "rigs"), { recursive: true, mode: 0o700 });
-  writeFileSync(join(LOCAL_HOME, "rigs", `${rig}.known_hosts`), `lsim-${rig} ${hostKey}\n`, {
-    mode: 0o600,
-  });
+  const known = `lsim-${rig} ${hostKey}\n`;
+  // A different host key is a new or reinstalled rig: the certificate pinned before is dead.
+  if (existsSync(file("known_hosts")) && readFileSync(file("known_hosts"), "utf8") !== known) {
+    rmSync(file("crt"), { force: true });
+  }
+  writeFileSync(file("known_hosts"), known, { mode: 0o600 });
+  writeFileSync(file("ssh"), trustBlock(rig, account, identityFile), { mode: 0o600 });
   const config = existsSync(SSH_CONFIG) ? readFileSync(SSH_CONFIG, "utf8") : "";
-  if (hasHost(config, rig)) return false;
   mkdirSync(join(homedir(), ".ssh"), { recursive: true, mode: 0o700 });
-  const gap = config && !config.endsWith("\n") ? "\n" : "";
-  appendFileSync(SSH_CONFIG, gap + sshBlock(rig, ip, account, trustLines(rig, identityFile)), {
-    mode: 0o600,
-  });
-  chmodSync(SSH_CONFIG, 0o600);
-  return true;
+  writeFileSync(SSH_CONFIG, withRig(config, rig, ip), { mode: 0o600 });
+  return !hasHost(config, rig);
 }
 
 /** lsim pair: shows 6 digits to type on the rig, then sets up SSH and, if it can, pins. */
@@ -349,21 +376,21 @@ export async function pairCommand(rig: string, lan: boolean, as?: string): Promi
   const added = saveRig(ip, offer, identityFile);
   writeFileSync(join(LOCAL_HOME, "callsign"), `${name}\n`);
 
-  // Strict, so an older ssh config entry for this name must lead to the rig just paired.
-  const strict = trustLines(rig, identityFile).flatMap((l) => ["-o", l.replace(" ", "=")]);
+  // Plain ssh, exactly as every later command runs it.
   const ssh = (command: string) =>
-    Bun.spawnSync(
-      ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", ...strict, rig, command],
-      { stdin: "ignore" },
-    ).exitCode;
+    Bun.spawnSync(["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", rig, command], {
+      stdin: "ignore",
+    }).exitCode;
   if (ssh("true") !== 0) {
     throw new Error(
       added
         ? `Paired, but SSH to ${rig} does not work yet. If your key has a passphrase, run ssh-add, then lsim doctor.`
-        : `Paired, but the ${rig} entry already in ~/.ssh/config does not reach it. Remove that entry and run lsim pair again.`,
+        : `Paired, but the ${rig} entry already in ~/.ssh/config does not reach it. Check its HostName is the rig's address, then run lsim doctor.`,
     );
   }
   const ready = ssh(`${AS_LSIM} true`) === 0;
+  // No _lsim yet means no identity on the rig, so rig setup must pin again at its end.
+  if (!ready) rmSync(join(LOCAL_HOME, "rigs", `${rig}.crt`), { force: true });
   printCard({
     tone: "success",
     title: `Paired with ${rig}`,
