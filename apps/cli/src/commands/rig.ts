@@ -1,4 +1,10 @@
-import { DEFAULT_SYSTEM_IMAGE, rigSteps, setup, sshShell } from "@localsim/provision";
+import {
+  assertReachable,
+  DEFAULT_SYSTEM_IMAGE,
+  rigSteps,
+  setup,
+  sshShell,
+} from "@localsim/provision";
 import { interactive } from "../theme.ts";
 import { showProvision } from "../ui/provision-panel.tsx";
 import { exitCode, formatReport } from "./report.ts";
@@ -9,6 +15,7 @@ const verdict = (code: number) =>
 /** lsim rig setup: apply what can be automated; print exact commands for the rest. */
 export async function rigSetupCommand(rig: string): Promise<number> {
   const sh = sshShell(rig);
+  await assertReachable(sh);
   const steps = rigSteps({ host: rig, systemImage: DEFAULT_SYSTEM_IMAGE });
   if (interactive()) {
     const reports = await showProvision(

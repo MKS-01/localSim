@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { doctor, type RigShell, type Step, setup, systemScript } from "../src/index.ts";
+import {
+  doctor,
+  type RigShell,
+  RigUnreachable,
+  type Step,
+  setup,
+  sshShell,
+  systemScript,
+} from "../src/index.ts";
 
 /** Fake rig: a set of facts that checks read and fixes write. Records every command. */
 function fakeRig(facts: Set<string>) {
@@ -136,6 +144,22 @@ describe("doctor", () => {
     };
     const r = await doctor(sh, [boom]);
     expect(r[0]?.outcome.detail).toContain("ssh dropped");
+  });
+});
+
+describe("unreachable rig", () => {
+  test("ssh failing is reported as unreachable, not as every step missing", async () => {
+    // A .invalid host never resolves, so ssh exits 255 at once with no network needed.
+    const sh = sshShell("rig-nowhere.invalid");
+    const step: Step = {
+      id: "a",
+      title: "a",
+      async check(shell) {
+        return { ok: (await shell.run("true")).code === 0, detail: "ran" };
+      },
+      fix: { kind: "manual", instructions: [] },
+    };
+    await expect(doctor(sh, [step])).rejects.toBeInstanceOf(RigUnreachable);
   });
 });
 

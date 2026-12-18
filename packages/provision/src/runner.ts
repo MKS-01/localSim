@@ -1,4 +1,4 @@
-import type { RigShell } from "./shell.ts";
+import { type RigShell, RigUnreachable } from "./shell.ts";
 import type { CheckResult, Step } from "./step.ts";
 
 export type Outcome =
@@ -17,6 +17,8 @@ async function safeCheck(step: Step, sh: RigShell): Promise<CheckResult> {
   try {
     return await step.check(sh);
   } catch (e) {
+    // An unreachable rig is not a failed check: every step would read "missing" and mislead.
+    if (e instanceof RigUnreachable) throw e;
     return { ok: false, detail: `check errored: ${(e as Error).message}` };
   }
 }
