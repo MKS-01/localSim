@@ -36,18 +36,17 @@ apps/daemon/           lsimd: Bun.serve, mTLS-only (rig)
   src/jobs/            build queue (runs recipes as _lsim)
   src/audit/           append-only audit log of privileged actions
 apps/viewer/           React 19 on Bun's bundler, served through the proxy; desktop browsers only
-  src/screens/         Pair, Devices, Builds (the canvas prototype)
+  src/screens/         Devices, Rigs (Activity, Details), the setup guide; Pair and Builds come later
   src/stream/          worker + WebCodecs decode, outside React's render path
 packages/protocol/     the wire contract: message schemas, versions, size limits; depends on nothing
 packages/security/     identity keys (Keychain), mTLS pinning, numeric-comparison pairing, scopes, Origin checks
 packages/link/         bridge detection, Bonjour (_lsim._tcp), tunnels, remote adb, all inside the TLS channel
-packages/devices/      DeviceAdapter port; android/ (emulator gRPC + adb), ios/ (M3)
-packages/stream/       encoder bridge, H.264 Annex-B framing
+packages/devices/      DeviceAdapter port; android/ (emulator gRPC + adb, USB phones via scrcpy), capacity, macmon sampler; ios/ (M3)
+packages/stream/       encoder bridge, H.264 Annex-B framing, scrcpy packet parser (holds the pinned scrcpy-server version and SHA-256)
 packages/builds/       lsim.toml parser, rsync sync, recipe runner, artifact store
-packages/provision/    lsim rig setup + doctor checks: idempotent steps (brew, Bun, JDK, Android SDK, _lsim user, pmset)
+packages/provision/    lsim rig setup + doctor checks: idempotent steps (brew, Bun, JDK, macmon, Android SDK, scrcpy-server, _lsim user, pmset)
 packages/design-tokens/  platform pair: UI blue #4da3ff, Android green #3ddc84 (Android only), success teal #2fc7c7
 native/lsim-helper/    Swift package: VideoToolbox encoder; simulator capture + HID (M3). Private Apple APIs live only here
-spikes/m0-stream/      throwaway M0 spike; nothing imports from spikes/
 tests/e2e/            end-to-end tests: the one place both apps meet (proxy -> lsimd on loopback)
 samples/nitro-sample/  NitroUI sample app + its lsim.toml: the test fixture, not part of the tool
 scripts/               one-off helpers (bridge check, iperf3)
@@ -94,8 +93,11 @@ first public push.
     synced or committed.
   - Every privileged action (build, install, pair, unpair, secrets) is written to the
     rig's audit log.
+  - Memory is the device limit, enforced in `lsimd` (warn past comfortable, refuse at the
+    max), never by the viewer alone. `/v1/activity` names only localSim's own workloads.
 - **No personal details in logs or the repo.** Logs, the audit log, error messages and
-  test output identify machines by callsign and key fingerprint only: never a username,
+  test output identify machines by callsign and key fingerprint (devices by AVD name or
+  `usb-<hash>`) only: never a phone serial, a username,
   real hostname, email, home-folder path or IP outside the bridge. Commits use the
   GitHub noreply address. `scripts/check-private.sh` (run by `make check` and the local
   pre-commit hook) blocks emails, home paths and keys; personal strings to block go in
@@ -134,6 +136,6 @@ the code it runs lands, and keep every line here runnable.
 
 - Anything that touches a device or the link is a **manual handoff**: deploy to the rig,
   start it, then say exactly what the user should see in the browser and how to measure.
-- The M0 acceptance list is in `docs/PLAN.md`; grade the spike against exactly that.
+- The M0 acceptance list is in `docs/PLAN.md`; grade M0 against exactly that.
 - Keep emulator boots and cold Gradle/Xcode builds to the minimum needed. They are slow
   on the rig too.

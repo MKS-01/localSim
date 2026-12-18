@@ -29,13 +29,13 @@ This session runs on the **primary**. A command run here did not run on the rig.
 `lsim rig setup` (`packages/provision`) runs over SSH and must be idempotent. Each step
 has a matching `lsim doctor` check.
 
-| Automated                                                            | Manual, once, by the user at the rig                       |
-| -------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Homebrew, Bun, JDK 21, Homebrew rsync                                | Turn on Remote Login (System Settings › General › Sharing) |
-| Android cmdline-tools, emulator, platform-tools, system images, AVDs | Accept the Android SDK licences; type the sudo password    |
-| The `_lsim` standard user that runs builds and emulators             | Sign in with an Apple ID to download Xcode (M3)            |
-| `pmset` so the rig doesn't sleep on power with the lid closed        | Grant Screen Recording (M3; only a person can)             |
-| Xcode licence, first launch, iOS runtimes (once Xcode exists)        | Turn on FileVault and the screen lock if they are off      |
+| Automated                                                             | Manual, once, by the user at the rig                       |
+| --------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Homebrew, Bun, JDK 21, Homebrew rsync, macmon, scrcpy-server (pinned) | Turn on Remote Login (System Settings › General › Sharing) |
+| Android cmdline-tools, emulator, platform-tools, system images, AVDs  | Accept the Android SDK licences; type the sudo password    |
+| The `_lsim` standard user that runs builds and emulators              | Sign in with an Apple ID to download Xcode (M3)            |
+| `pmset` so the rig doesn't sleep on power with the lid closed         | Grant Screen Recording (M3; only a person can)             |
+| Xcode licence, first launch, iOS runtimes (once Xcode exists)         | Turn on FileVault and the screen lock if they are off      |
 
 Never script around a macOS privacy prompt (TCC); tell the user which switch to flip.
 
@@ -46,5 +46,8 @@ Never script around a macOS privacy prompt (TCC); tell the user which switch to 
   path.
 - Builds and emulators run as `_lsim`, never as the owner or root. A command that needs
   the owner's keychain or home folder is a design bug.
+- A real phone's trust is `_lsim`'s adb key (`~_lsim/.android/adbkey`). The phone with the
+  broken screen can't accept a new prompt, so never delete that folder or run adb as a
+  different user against it.
 - Emulator adb has no authentication: never expose its port on a network interface.
 - Keep emulator boots and cold Gradle builds to the minimum; they are slow on the rig too.

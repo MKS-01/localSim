@@ -3,6 +3,72 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-18 · Rig activity center and device capacity
+
+Canvas (page, the sum, data sources, terminal view): https://claude.ai/artifact/MAGDXY6PqnCQJUcVS9ofso
+
+### Decided
+
+- **An Activity tab on the Rigs page**, shaped like macmon: CPU, GPU, RAM, power and
+  heat tiles, then a capacity panel, then localSim's own workloads. Polled `GET /v1/activity`
+  (1, 2 or 5 s), not a pushed WebSocket message: simpler, same proxy and checks, and lsimd
+  samples only while a page polls. Rejected: a WebSocket `activity` message (subscription
+  state to manage for no gain).
+- **macmon is the hardware source**, installed by `lsim rig setup`, started by lsimd as a
+  subprocess. No root, and the private IOReport API stays out of our TypeScript, the same
+  rule as the Swift helper. Rejected: `powermetrics` (needs root), our own IOReport reader
+  (private API to maintain; revisit if macmon breaks).
+- **Only localSim's workloads are named.** Everything else is one "everything else" row, so
+  no process names, users or paths leave the rig. Rejected: a full process list like macmon's.
+- **Capacity is a sum of memory, not a count.** Budget = total − 4 GiB baseline. An emulator's
+  footprint = its AVD RAM + 1.3 GiB (measured resident memory once it runs). Max =
+  running + floor((budget − used) ÷ footprint). Comfortable is the same with an 8 GiB build
+  reserve set aside. The kernel's memory pressure overrides: high caps comfortable at what
+  runs now, critical caps max too. USB phones cost the rig almost nothing and never take a
+  slot. The three constants are **assumed**, not measured yet.
+- **Boot warns past comfortable and refuses at max**, in lsimd (not only the viewer), and the
+  refusal is audited. Rejected: refuse already at comfortable (a build is not always
+  running), and an override at max (a critical-pressure rig drops frames and can hang a
+  stream, which defeats a spare Mac).
+
+### Open
+
+- Measure the baseline, overhead and build reserve on rig-alpha, then replace the assumptions.
+- Confirmed on rig-alpha: macmon runs as `_lsim` and reports chip, 16 GPU cores, load and
+  temperatures. It reports no media-engine power on an M1 Pro, so that tile reads "n/a".
+- The terminal view (`lsim top`) from the canvas is designed, not built.
+
+## 2026-12-18 · Real Android phones on the rig's USB, pulled forward from M4
+
+### Decided
+
+- **A USB phone is a device like an emulator**, behind the same `DeviceManager` port
+  (`packages/devices/src/android/usb.ts`). No branch on what runs on it. Plugged into the
+  **rig**, not the primary: the rig already has adb, `_lsim` and the TLS channel. The
+  first phone is a Galaxy S22 with a broken screen, which is why mirroring and touch must
+  work with nothing visible on the phone itself.
+- **Video and touch from scrcpy-server v5.1**, pinned by version and SHA-256 in
+  `packages/stream/src/scrcpy.ts`; `lsim rig setup` downloads it and refuses other bytes.
+  It gives hardware H.264 straight from the phone, so there is no ffmpeg re-encode, and a
+  control socket for touch and keys. Pushed to the phone over adb, reached through an
+  `adb forward` on the rig's loopback; nothing listens on a network interface.
+- **The phone's serial never leaves the rig.** The wire carries `usb-` plus 8 hex digits
+  of its hash. Additive protocol fields: `kind` and `detail` on `Device`.
+- **`_lsim`'s adb key is the phone's trust.** The rig's adb server runs as `_lsim` and
+  has been authorized once. A broken screen can't accept a new "Allow USB debugging"
+  prompt, so wiping `~_lsim/.android` locks the phone out.
+- **Stays awake while plugged in** (scrcpy's `stay_awake`, restored on exit): a phone that
+  sleeps and locks can't be woken by hand.
+- Rejected: `adb screenrecord` + `input tap` as the source (3-minute cap, slower, laggier;
+  kept in mind as a fallback). Rejected: plugging into the primary (a second adb server
+  and key to trust, and it breaks the "builds and devices live on the rig" shape).
+
+### Open
+
+- Glass-to-glass latency on the S22 is not measured yet.
+- Samsung may refuse hardware-encoder options at some sizes; `max_size` is the same box as
+  the emulator's (1600).
+
 ## 2026-12-18 · M0 step 5: memory on the Rigs page
 
 ### Decided
@@ -20,6 +86,13 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 - **This Mac's numbers come from the proxy** (`/local/host`, same session check), never
   from the rig. The rig fields are optional, so an older lsimd still shows its single
   meter.
+
+### Superseded
+
+The per-emulator table, the "room to boot another" message and the single-meter fallback
+were removed on 2026-12-18. The Activity tab's capacity panel and workloads list carry
+those numbers, and `lsimd`'s boot guard does the check. The fields stay on `/v1/rig`
+(additive-only). The memory split and kernel-pressure colour above still stand.
 
 ## 2026-12-17 · M0 step 4: the rig without the cable (opt-in)
 
@@ -129,7 +202,7 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
   | Message checking | Zod 4; `docs/PROTOCOL.md` generated from its JSON Schema |
   | CLI | Ink + `util.parseArgs`, compiled with `bun build --compile` |
   | Viewer | React 19 on Bun's bundler, Zustand, no router, CSS Modules + `tokens.css`, inline SVG icons |
-  | Video | Swift helper: emulator gRPC frames → VideoToolbox → Unix socket → `lsimd` → WebSocket → WebCodecs in a worker. M0 may use ffmpeg `h264_videotoolbox` for the first pixels |
+  | Video | Swift helper: emulator gRPC frames → VideoToolbox → Unix socket → `lsimd` → WebSocket → WebCodecs in a worker. M0 may use ffmpeg `h264_videotoolbox` for the first pixels. A USB phone skips this: scrcpy-server's own hardware H.264 passes straight through |
   | Keychain, Bonjour | Swift helper (Security and Network frameworks) |
   | Crypto | Bun WebCrypto / `node:crypto` only |
   | Sync | Homebrew GNU rsync (macOS ships openrsync) |
@@ -211,7 +284,7 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 - **M2 · builds:** lsim.toml recipes, rsync, warm Gradle, .apk/.aab, install and QR; a
   dev-server tunnel; the NitroUI sample running on the rig.
 - **M3 · iOS:** the Swift helper for simulator frames and HID; xcodebuild archive and .ipa.
-- **M4 · reach:** LAN rigs, several rigs, MCP for agents, USB phones on the rig, WebRTC,
+- **M4 · reach:** LAN rigs, several rigs, MCP for agents, WebRTC,
   a React Native sample.
 
 ### M0 acceptance
@@ -223,4 +296,4 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
    phone video). Target ≤ 50 ms over Thunderbolt.
 5. It keeps running with the rig's lid closed, on power.
 6. An unpaired machine, and a request with a wrong Origin, are both refused (shown by a
-   test). The spike may use a hard-coded pinned key pair, but never plain HTTP.
+   test). Keys may be pinned by hand before pairing exists, but never plain HTTP.

@@ -91,7 +91,7 @@ connected, and what to run next if it is not. `--rig` defaults to `$LSIM_RIG`, t
 | Command | What it does |
 | --- | --- |
 | `lsim` | Open a menu of the commands below (arrow keys and Enter), with the rig's connection status on top; piped or in CI it prints the help |
-| `lsim rig setup`, `lsim doctor` | Set up the rig (Homebrew, Bun, JDK, Android SDK, the `_lsim` user, sleep settings) and check it |
+| `lsim rig setup`, `lsim doctor` | Set up the rig (Homebrew, Bun, JDK, macmon, Android SDK, the pinned scrcpy-server, the `_lsim` user, sleep settings) and check it |
 | `lsim pin [--lan]` | Give each Mac its own identity key and swap certificates; the rig's private key never leaves the rig. `--lan` also names the rig's network addresses |
 | `lsim rig deploy [--source emulator] [--lan]` | Copy the code to the rig and restart `lsimd` as `_lsim`. `--lan` lets it listen on your network instead of Thunderbolt 4 |
 | `lsim open` | Start the local proxy, open the dashboard in Chrome, and show the rig link, device and viewers live (`o` reopens Chrome, `c` copies a sign-in URL, `q` stops) |
@@ -108,11 +108,14 @@ jumps between running devices. **Install a build**: drop an `.apk` on the page o
 choose one (up to 512 MB), pick a running device, and it installs on the rig as
 `_lsim`. Boots, stops and installs go to the rig's audit log.
 
-**Rigs** shows the rig's link, key fingerprint, lsimd version and uptime; memory for
-this Mac and the rig side by side, split as Activity Monitor does and coloured by macOS
-memory pressure (teal normal, yellow high, red critical); how much memory each emulator
-holds against its configured RAM, and whether there's room to boot another; the paired
-machines and recent audit-log entries.
+**Rigs** opens on **Activity**: live CPU, GPU, RAM, power and temperature for the rig
+(macmon, installed by `lsim rig setup`), then how many emulators its memory holds
+(running, comfortable with a build running, and the most), then localSim's own workloads
+with their memory, CPU and stream rate. Booting past comfortable asks first; at the most,
+it refuses. **Details** has the rig's link, key fingerprint, lsimd version and uptime;
+memory for this Mac and the rig side by side, split as Activity Monitor does and coloured by
+macOS memory pressure (teal normal, yellow high, red critical); the paired machines and
+recent audit-log entries.
 
 On a device's screen:
 
@@ -157,7 +160,10 @@ Each control has a test that proves the refusal.
 - Every message is schema-checked with size limits. Links and package names are
   checked again in `lsimd` before they reach the device.
 - Device actions go to the rig's audit log (readable by `_lsim` only; no usernames or
-  paths).
+  paths). A boot the rig has no memory for is refused by `lsimd` itself and audited.
+- The Activity page names only localSim's own workloads, and a phone's serial number
+  never leaves the rig (the page sees `usb-` plus a short hash).
+- scrcpy-server, the helper that mirrors a real phone, is pinned by version and SHA-256.
 
 ## Not ready yet
 
@@ -170,6 +176,9 @@ Each control has a test that proves the refusal.
 | Builds from `lsim.toml`, the Builds page | M2 |
 | iOS simulator streaming | M3 |
 | Safari | Not tested |
+| Real phones on the rig's USB (scrcpy) | Built and unit-tested; streaming and touch not yet checked on a phone |
+| Device capacity numbers | Estimated from memory (baseline, per-emulator overhead, build reserve), not yet measured on the rig |
+| `lsim top`, a terminal view of Activity | Designed, not built |
 | Idle frame rate | About 3 fps against a 10 fps floor |
 | Glass-to-glass latency | Not measured yet |
 
