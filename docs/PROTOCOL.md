@@ -233,7 +233,8 @@ Text messages are JSON control messages. Binary messages are video frames, rig â
   `lsimd` adds one).
 - A new viewer's first frame is a key frame: `lsimd` replays the frames since the last
   key frame on connect, so a still screen shows at once. While the source is idle,
-  `lsimd` repeats the last picture at 10 fps. A viewer that falls behind (over 512 KiB
+  `lsimd` repeats the last picture five times at 10 fps, then at 2 fps, with a key frame at
+  least every 5 seconds or so. A viewer that falls behind (over 512 KiB
   unsent) has frames dropped, not queued, and resumes at the next key frame. The proxy
   applies the same rule on its hop to the browser and drops any frame that fails to parse.
 

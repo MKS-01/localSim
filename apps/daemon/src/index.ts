@@ -68,9 +68,9 @@ const pinnedPeers = peerFiles.map((f) => readFileSync(join(peersDir, f), "utf8")
 // 1600x720 turned) at under half the pixels.
 const EMU_BOX = 1600;
 
-/** Raw device pictures to H.264, at a 10 fps floor while idle (flushes the encoder). */
+/** Raw device pictures to H.264, repeating a still one: fast to flush the encoder, then at 2 fps. */
 const encode = (pictures: AsyncIterable<RawFrame>) =>
-  encodeSized(repeatWhenIdle(pictures, 100), (w, h, raw) =>
+  encodeSized(repeatWhenIdle(pictures, 100, 500), (w, h, raw) =>
     ffmpegFrames(encoderArgs(rawRgbInput(w, h)), values.ffmpeg, raw),
   );
 

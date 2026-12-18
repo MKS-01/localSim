@@ -13,6 +13,7 @@ final class Mirror {
     private var picture: CVPixelBuffer?
     private var dirty = false
     private var lastEncode = DispatchTime(uptimeNanoseconds: 0)
+    private var repeats = 0
     private var turns = 0
     private let input = DispatchQueue(label: "lsim.input", qos: .userInteractive)
 
@@ -38,8 +39,8 @@ final class Mirror {
             },
             onDamage: { [weak self] in self?.mark() })
 
-        // A still screen repeats at 10 fps: a viewer that lost a key frame gets one, and
-        // the last change of a burst is never left in the encoder. Same floor as Android.
+        // A still screen repeats: five times fast, so the last change of a burst is never left
+        // in the encoder, then at 2 fps to spare the rig. Same rates as Android.
         let idle = DispatchSource.makeTimerSource(queue: work)
         idle.schedule(deadline: .now() + 0.1, repeating: 0.05)
         idle.setEventHandler { [weak self] in
@@ -49,9 +50,10 @@ final class Mirror {
                 self.turns = turned
                 self.mark()
             } else if DispatchTime.now().uptimeNanoseconds - self.lastEncode.uptimeNanoseconds
-                > 95_000_000
+                > (self.repeats < 5 ? 95_000_000 : 495_000_000)
             {
-                self.mark()
+                self.repeats += 1
+                self.mark(still: true)
             }
         }
         idle.resume()
@@ -64,7 +66,8 @@ final class Mirror {
     }
 
     /// Several changes waiting together become one picture.
-    private func mark() {
+    private func mark(still: Bool = false) {
+        if !still { repeats = 0 }
         guard !dirty else { return }
         dirty = true
         work.async { [weak self] in

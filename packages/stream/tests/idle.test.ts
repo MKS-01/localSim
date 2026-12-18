@@ -13,3 +13,15 @@ test("repeats the last frame while the source is quiet, then passes new ones thr
   expect(got.at(-1)).toBe("b");
   expect(got.filter((x) => x === "a").length).toBeGreaterThanOrEqual(2);
 });
+
+test("a screen that stays still repeats fast to flush the encoder, then rests", async () => {
+  async function* source() {
+    yield "a";
+    await Bun.sleep(150);
+    yield "b";
+    await Bun.sleep(50); // a change makes it fast again
+  }
+  const got: string[] = [];
+  for await (const x of repeatWhenIdle(source(), 10, 1000, 2)) got.push(x);
+  expect(got).toEqual(["a", "a", "a", "b", "b", "b"]);
+});

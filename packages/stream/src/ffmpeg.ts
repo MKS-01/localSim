@@ -7,6 +7,9 @@ export interface EncoderOptions {
   keyInterval: number;
 }
 
+/** The longest gap between key frames, however few frames are sent. lsim-helper uses the same. */
+const KEY_SECONDS = 5;
+
 export const DEFAULT_ENCODER: EncoderOptions = { fps: 60, bitrateMbps: 8, keyInterval: 60 };
 
 /**
@@ -36,6 +39,9 @@ export function encoderArgs(input: string[], o: EncoderOptions = DEFAULT_ENCODER
     "0",
     "-g",
     String(o.keyInterval),
+    // A still screen sends few frames, so time must bound the wait for a key frame too.
+    "-force_key_frames",
+    `expr:isnan(prev_forced_t)+gte(t,prev_forced_t+${KEY_SECONDS})`,
     "-b:v",
     `${o.bitrateMbps}M`,
     "-pix_fmt",

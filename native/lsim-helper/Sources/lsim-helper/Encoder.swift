@@ -116,6 +116,8 @@ final class Encoder {
             kVTCompressionPropertyKey_AllowFrameReordering: false,
             kVTCompressionPropertyKey_ProfileLevel: kVTProfileLevel_H264_ConstrainedBaseline_AutoLevel,
             kVTCompressionPropertyKey_MaxKeyFrameInterval: 60,
+            // A still screen sends few frames, so time must bound the wait for a key frame too.
+            kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration: 5,
             kVTCompressionPropertyKey_AverageBitRate: bitrate,
             kVTCompressionPropertyKey_ExpectedFrameRate: 60,
         ]
