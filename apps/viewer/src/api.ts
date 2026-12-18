@@ -101,7 +101,7 @@ export function usePoll(fn: () => void, ms: number, enabled = true) {
   }, [fn, ms, enabled]);
 }
 
-/** How this Mac reaches the rig ("cable", "Wi-Fi", …), from the local proxy; null if unknown. */
+/** How this Mac reaches the rig ("Thunderbolt", "Wi-Fi", …), from the local proxy; null if unknown. */
 export async function getVia(): Promise<string | null> {
   try {
     const res = await fetch("/local/link");

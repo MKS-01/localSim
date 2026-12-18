@@ -55,14 +55,14 @@ const common = {
   version: "0.0.0",
   devices: { manager, encode: async function* () {}, uploads: "/nonexistent" },
 } as const;
-// Loopback v4 stands in for the cable, v6 for the network.
+// Loopback v4 stands in for Thunderbolt, v6 for the network.
 const daemon = createDaemon({
   ...common,
   bind: ["127.0.0.1", "::1"],
   port: 0,
-  linkOf: (b) => (b === "::1" ? "network" : "cable"),
+  linkOf: (b) => (b === "::1" ? "network" : "Thunderbolt"),
 });
-const [cablePort, networkPort] = daemon.ports;
+const [thunderboltPort, networkPort] = daemon.ports;
 
 afterAll(() => {
   daemon.stop(true);
@@ -92,8 +92,8 @@ async function until(done: () => boolean) {
 }
 
 test("each viewer shows its own device, and a device nobody watches is closed", async () => {
-  const a = await viewer(cablePort);
-  const b = await viewer(cablePort);
+  const a = await viewer(thunderboltPort);
+  const b = await viewer(thunderboltPort);
   a.select("Pixel_8");
   b.select("Pixel_9");
   await until(() => a.last("device")?.avd === "Pixel_8" && b.last("device")?.avd === "Pixel_9");
@@ -109,7 +109,7 @@ test("each viewer shows its own device, and a device nobody watches is closed", 
   expect(closed).not.toContain("Pixel_8");
 
   // Stopping a device shows nothing to whoever watched it.
-  await fetch(`https://127.0.0.1:${cablePort}/v1/devices/Pixel_8/stop`, {
+  await fetch(`https://127.0.0.1:${thunderboltPort}/v1/devices/Pixel_8/stop`, {
     method: "POST",
     tls: mtlsClientOptions(alpha, rig.cert),
   });
@@ -118,21 +118,21 @@ test("each viewer shows its own device, and a device nobody watches is closed", 
   state.Pixel_8 = "running";
 });
 
-test("a Mac on the cable drives a shared device; one on the network watches", async () => {
-  const cable = await viewer(cablePort);
+test("a Mac on Thunderbolt drives a shared device; one on the network watches", async () => {
+  const thunderbolt = await viewer(thunderboltPort);
   const network = await viewer(networkPort, "[::1]");
   network.select("Pixel_8");
   await until(() => network.last("device")?.avd === "Pixel_8");
   // Alone on the device, the network Mac may drive it.
   expect(network.last("drive")).toBeUndefined();
 
-  cable.select("Pixel_8");
+  thunderbolt.select("Pixel_8");
   await until(() => network.last("drive")?.allowed === false);
-  const touch = (v: typeof cable, id: number) =>
+  const touch = (v: typeof thunderbolt, id: number) =>
     v.ws.send(JSON.stringify({ type: "touch", id, x: 0.5, y: 0.5, down: true }));
   touched.length = 0;
   touch(network, 1);
-  touch(cable, 2);
+  touch(thunderbolt, 2);
   await until(() => touched.includes("Pixel_8:2"));
   expect(touched).toEqual(["Pixel_8:2"]);
 
@@ -140,7 +140,7 @@ test("a Mac on the cable drives a shared device; one on the network watches", as
   network.ws.send(JSON.stringify({ type: "rotate", to: "landscape" }));
   await until(() => network.last("notice")?.level === "error");
 
-  cable.ws.close();
+  thunderbolt.ws.close();
   await until(() => network.last("drive")?.allowed === true);
   network.ws.close();
 });

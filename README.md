@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The cable Mac and the network Mac each run a browser tab and an lsim proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches lsimd on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi or Ethernet, found with lsim scan. lsimd runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators and a real phone on USB, shows activity from macmon, and guards memory.">
+  <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The Thunderbolt Mac and the network Mac each run a browser tab and an lsim proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches lsimd on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi or Ethernet, found with lsim scan. lsimd runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators and a real phone on USB, shows activity from macmon, and guards memory.">
 </p>
 
 ```bash
@@ -51,7 +51,7 @@ of you stays quiet and fast.
   with scrcpy. Early: input is still being checked on hardware.
 - *Will the rig run out of memory?* The Rigs page shows CPU, GPU, RAM and power, and how many
   emulators the rig holds. Past comfortable it asks before booting; at the most it refuses.
-- *Can two Macs share one rig?* Yes: one on the cable and one on Wi-Fi, each on its own
+- *Can two Macs share one rig?* Yes: one on Thunderbolt and one on Wi-Fi, each on its own
   device. See [Two Macs, one rig](#two-macs-one-rig).
 - *How is it connected?* Thunderbolt 4 by default (about 1 ms), or the same network.
   `lsim scan` finds the rig for you.
@@ -102,7 +102,7 @@ what to run next if it is not. `--rig` defaults to `$LSIM_RIG`, then `rig-alpha`
 | `lsim rig setup` | Install what can be automated: Homebrew, Bun, JDK, macmon, the Android SDK, the pinned scrcpy-server, the `_lsim` user, sleep settings |
 | `lsim scan [--write] [--user <name>]` | Find the rig on your network and, with `--write`, add it to `~/.ssh/config`. Shows callsigns only, never addresses |
 | `lsim pin [--lan] [--as <name>] [--max-macs <n>]` | Give each Mac its own identity key and swap certificates; the rig's private key never leaves the rig. `--lan` also names the rig's network addresses; `--as` names a second Mac |
-| `lsim rig deploy [--source emulator] [--lan] [--max-macs <n>]` | Copy the code to the rig and restart `lsimd` as `_lsim`. `--lan` makes it listen on your network as well as the cable |
+| `lsim rig deploy [--source emulator] [--lan] [--max-macs <n>]` | Copy the code to the rig and restart `lsimd` as `_lsim`. `--lan` makes it listen on your network as well as Thunderbolt |
 | `lsim open` | Start the local proxy, open the dashboard in Chrome, and show the rig link, device and viewers live (`o` reopens Chrome, `c` copies a sign-in URL, `q` stops) |
 
 In a terminal these show a live panel; piped or in CI they print plain text, so `lsim doctor`
@@ -159,15 +159,15 @@ To go back to Thunderbolt 4, set `HostName` to the bridge address and deploy wit
 
 ## Two Macs, one rig
 
-A rig serves two Macs by default (one rig and two Macs, three machines): one on the cable and
+A rig serves two Macs by default (one rig and two Macs, three machines): one on Thunderbolt and
 one on the network, or two on the network. Each Mac is pinned under its own name and picks its
 own device, so they can watch different emulators at once. If both are on the same device, the
-Mac on the cable drives it (touch, keys, rotate, app actions) and the other watches, with a
-VIEW ONLY tag; with no Mac on the cable, both may drive. Early: built and tested, not yet tried
+Mac on Thunderbolt drives it (touch, keys, rotate, app actions) and the other watches, with a
+VIEW ONLY tag; with no Mac on Thunderbolt, both may drive. Early: built and tested, not yet tried
 on two real Macs.
 
 1. On the first Mac, `lsim pin --lan` and `lsim rig deploy --lan --source emulator`. The daemon
-   now listens on the cable and on the network, each address on its own, and announces itself
+   now listens on Thunderbolt and on the network, each address on its own, and announces itself
    on the network as a callsign and a port.
 2. On the second Mac, install localSim as in [Get started](#get-started), then
    `lsim scan --write`. It looks for the rig (a few seconds), checks it answers, and adds it to

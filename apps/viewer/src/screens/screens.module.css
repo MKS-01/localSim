@@ -570,7 +570,7 @@
   font-size: 11px;
 }
 
-/* Connecting: dashes travel along the cable. */
+/* Connecting: dashes travel along the link. */
 .artFlow {
   stroke: var(--accent);
   stroke-dasharray: 4 6;

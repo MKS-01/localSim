@@ -115,7 +115,9 @@ export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
           </li>
         ))}
       </ol>
-      <p className={s.dim}>Ticks are what this dashboard can see; it can't check a cable.</p>
+      <p className={s.dim}>
+        Ticks are what this dashboard can see; it can't check the Thunderbolt link.
+      </p>
     </aside>
   );
 }

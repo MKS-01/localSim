@@ -42,7 +42,7 @@ function reachable(ip: string, port: number): Promise<boolean> {
 
 /** Prefers an address this Mac reaches over the network: scanning is for the Wi-Fi way in. */
 function pick(found: FoundRig): string {
-  const network = found.addresses.find((ip) => linkVia(ip) !== "cable");
+  const network = found.addresses.find((ip) => linkVia(ip) !== "Thunderbolt");
   const ip = network ?? found.addresses[0];
   if (!ip) throw new Error("no address");
   return ip;

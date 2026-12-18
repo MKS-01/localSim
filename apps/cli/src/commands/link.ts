@@ -78,13 +78,13 @@ async function rigAddress(rig: string): Promise<string> {
   }
 }
 
-/** How this Mac reaches an address: the cable (Thunderbolt Bridge) or the local network. */
-export type Via = "cable" | "Wi-Fi" | "Ethernet" | "network";
+/** How this Mac reaches an address: Thunderbolt (the bridge) or the local network. */
+export type Via = "Thunderbolt" | "Wi-Fi" | "Ethernet" | "network";
 
 export function linkVia(ip: string): Via {
   const route = Bun.spawnSync(["route", "-n", "get", ip]).stdout.toString();
   const iface = /interface: (\S+)/.exec(route)?.[1] ?? "";
-  if (iface.startsWith("bridge")) return "cable";
+  if (iface.startsWith("bridge")) return "Thunderbolt";
   // networksetup names the hardware behind each device: "Hardware Port: Wi-Fi / Device: en0".
   const ports = Bun.spawnSync(["networksetup", "-listallhardwareports"]).stdout.toString();
   const port = new RegExp(`Hardware Port: ([^\\n]+)\\nDevice: ${iface}\\n`).exec(ports)?.[1] ?? "";
@@ -93,7 +93,7 @@ export function linkVia(ip: string): Via {
   return "network";
 }
 
-/** The rig's own cable and network addresses, read on the rig, for its certificate. */
+/** The rig's own Thunderbolt and network addresses, read on the rig, for its certificate. */
 async function rigAddresses(rig: string): Promise<string[]> {
   const out = await must(
     rig,
@@ -136,7 +136,7 @@ export async function pinCommand(
     { command: "pin", right: `${rig} · as ${name} · M0 pairing stand-in` },
     [
       {
-        title: lan ? "Find the rig's cable and network addresses" : "Find the rig's address",
+        title: lan ? "Find the rig's Thunderbolt and network addresses" : "Find the rig's address",
         run: async () => {
           ip = await rigAddress(rig);
           // The cert must name every address a Mac may dial: with --lan, all of them.
@@ -234,7 +234,7 @@ export async function deployCommand(
 ): Promise<number> {
   const limit = maxMacs(max);
   let ip = "";
-  let via: Via = "cable";
+  let via: Via = "Thunderbolt";
   return runTasks(
     { command: "rig deploy", right: `${rig} · source ${source}` },
     [
@@ -243,9 +243,9 @@ export async function deployCommand(
         run: async () => {
           ip = await rigAddress(rig);
           via = linkVia(ip);
-          if (via !== "cable" && !lan) {
+          if (via !== "Thunderbolt" && !lan) {
             throw new Error(
-              `This Mac reaches ${rig} over ${via}, not the cable. lsimd listens on the cable only unless you opt in: lsim rig deploy --lan`,
+              `This Mac reaches ${rig} over ${via}, not Thunderbolt. lsimd listens on Thunderbolt only unless you opt in: lsim rig deploy --lan`,
             );
           }
           return `via ${via}`;
@@ -299,10 +299,10 @@ export async function deployCommand(
       },
       {
         title: lan
-          ? "Start lsimd as _lsim, on the cable and the local network (--lan)"
-          : "Start lsimd as _lsim, on the cable only",
+          ? "Start lsimd as _lsim, on Thunderbolt and the local network (--lan)"
+          : "Start lsimd as _lsim, on Thunderbolt only",
         run: async () => {
-          // With --lan, every address the rig's certificate names, so a Mac on the cable and
+          // With --lan, every address the rig's certificate names, so a Mac on Thunderbolt and
           // one on the network both reach it. Without it, only the address dialled now.
           const binds = lan ? [...new Set([ip, ...(await rigAddresses(rig))])] : [ip];
           const start =
@@ -313,7 +313,7 @@ export async function deployCommand(
             `</dev/null >/var/lsim/lsimd.log 2>&1 &"`;
           await must(rig, start);
           await Bun.sleep(1500);
-          return via === "cable" ? `${ip}:${PORT}` : `${via}, port ${PORT}`;
+          return via === "Thunderbolt" ? `${ip}:${PORT}` : `${via}, port ${PORT}`;
         },
       },
     ],

@@ -11,7 +11,7 @@ export const DEFAULT_MAX_MACS = 2;
  * if none exists. Run where the key must live (the rig as _lsim, or your Mac), so the
  * private key never crosses the link. openssl does the crypto; nothing home-made.
  *
- * `ips` are the addresses the cert must name (the rig's cable address, plus its network
+ * `ips` are the addresses the cert must name (the rig's Thunderbolt address, plus its network
  * ones with --lan). When they change, the cert is re-issued from the same key, so the
  * key never changes and only the pinned cert needs swapping again.
  */

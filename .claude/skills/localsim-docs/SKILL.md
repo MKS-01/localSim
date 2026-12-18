@@ -59,6 +59,11 @@ Find the change, then update only the homes it touches:
 
 ## Rules that apply to every doc
 
+- **Names for the two Macs and the link.** The rig is the rig. Every Mac that connects is a
+  **Mac**: say **Thunderbolt Mac** and **network Mac** when it matters. Never "primary" (it
+  once named both Macs) and never "cable" as the name of a link or a Mac: say "Thunderbolt".
+  "Cable" is only for the physical thing ("check the Thunderbolt cable", "a USB cable").
+  The user has asked for this twice; check new text and code strings for both words.
 - Machines are named by callsign (`rig-alpha`, `mac-bravo`): never a real hostname, user
   name, email, home path or an IP outside the bridge. Sample data uses NATO callsigns.
 - Never claim a latency, capacity or hardware result that was not measured: say it is not

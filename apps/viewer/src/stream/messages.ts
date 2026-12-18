@@ -59,7 +59,7 @@ export interface DeviceMessage {
   avd: string | null;
 }
 
-/** Worker -> page: whether this Mac may drive the device it shows (a cable Mac drives first). */
+/** Worker -> page: whether this Mac may drive the device it shows (a Thunderbolt Mac drives first). */
 export interface DriveMessage {
   type: "drive";
   allowed: boolean;

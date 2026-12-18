@@ -116,7 +116,7 @@ function linkLook(rig: string, link: RigLink | null, frame: number) {
         glyph: "✕",
         color: theme.danger,
         text: "not connected",
-        hint: `Can't reach ${rig} over the bridge: check the cable and that it's awake, then run doctor.`,
+        hint: `Can't reach ${rig} over the bridge: check the Thunderbolt cable and that it's awake, then run doctor.`,
       };
     case "unpinned":
       return {
@@ -193,7 +193,7 @@ function Live(p: LiveProps) {
   const [link, setLink] = useState<RigLink | null>(null);
   const { frame } = useAnimation({ interval: 80, isActive: link === null });
 
-  // Checked on open and every 3 s, so a cable pulled or lsimd stopping shows up here.
+  // Checked on open and every 3 s, so a Thunderbolt cable pulled or lsimd stopping shows up here.
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;

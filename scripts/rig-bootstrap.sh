@@ -57,7 +57,7 @@ else
     sleep 4
   fi
 fi
-ifconfig bridge0 | grep "inet " || echo "   bridge0 has no IPv4 address: is the cable in?"
+ifconfig bridge0 | grep "inet " || echo "   bridge0 has no IPv4 address: is the Thunderbolt cable in?"
 
 if [ "$ROLE" = "rig" ]; then
   KEY="${2:-}"

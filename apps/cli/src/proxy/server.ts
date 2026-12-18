@@ -16,7 +16,7 @@ export interface ProxyOptions {
    * session cookie. Returns null for an unknown path.
    */
   assets: (path: string) => Response | null | Promise<Response | null>;
-  /** How this Mac reaches the rig ("cable", "Wi-Fi", …), shown on the page. */
+  /** How this Mac reaches the rig ("Thunderbolt", "Wi-Fi", …), shown on the page. */
   via?: string;
   /** This Mac's CPU and memory, for the Rigs page. */
   host?: () => Promise<unknown>;

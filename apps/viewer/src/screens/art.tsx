@@ -15,7 +15,7 @@ function Mac({ x, label }: { x: number; label: string }) {
   );
 }
 
-/** This Mac, the cable, the rig: whole, connecting, or broken. */
+/** This Mac, the link, the rig: whole, connecting, or broken. */
 export function LinkArt({
   state,
   left = "this Mac",

@@ -57,7 +57,7 @@ describe("bind", () => {
 
 describe("several addresses", () => {
   test("a Mac on each address is served, and an unpinned one is refused on both", async () => {
-    // Loopback v4 and v6 stand in for the cable and the network.
+    // Loopback v4 and v6 stand in for Thunderbolt and the network.
     const rigTwo = ids.make("rig-bravo");
     const two = createDaemon({
       bind: ["127.0.0.1", "::1"],

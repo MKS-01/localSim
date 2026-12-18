@@ -11,7 +11,7 @@ interface Opts {
   rig: string;
   source: string;
   port: number;
-  /** Opt-in: reach the rig over the local network (Wi-Fi, Ethernet), not only the cable. */
+  /** Opt-in: reach the rig over the local network (Wi-Fi, Ethernet), not only Thunderbolt. */
   lan: boolean;
   /** This Mac's name to the rig, for a second Mac pinned to the same one. */
   as?: string;

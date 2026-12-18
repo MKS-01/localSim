@@ -563,7 +563,7 @@ function DeviceStage() {
         {!driving && (
           <span
             className={styles.tagPlain}
-            title="A Mac on the cable is driving this device; you can watch"
+            title="A Mac on Thunderbolt is driving this device; you can watch"
           >
             VIEW ONLY
           </span>

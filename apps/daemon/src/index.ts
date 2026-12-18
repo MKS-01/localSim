@@ -26,13 +26,13 @@ import { createDaemon } from "./server.ts";
 
 const { values } = parseArgs({
   options: {
-    // Repeat for each address: the cable's, and with --lan the rig's network ones.
+    // Repeat for each address: Thunderbolt's, and with --lan the rig's network ones.
     bind: { type: "string", multiple: true },
     // One rig and two Macs by default; raise it to serve more.
     "max-macs": { type: "string", default: String(DEFAULT_MAX_MACS) },
     // The old name for --max-macs, still accepted.
     "max-primaries": { type: "string" },
-    // Opt-in: listen on local-network addresses (Wi-Fi, Ethernet), not only the cable.
+    // Opt-in: listen on local-network addresses (Wi-Fi, Ethernet), not only Thunderbolt.
     lan: { type: "boolean", default: false },
     port: { type: "string", default: "7412" },
     home: { type: "string", default: join(homedir(), ".lsim") },
@@ -110,5 +110,5 @@ if (values.lan) {
 
 // Callsign and counts only: no usernames, hostnames or paths in logs.
 console.log(
-  `lsimd ${values.rig}: ${server.ports.length} listener(s)${values.lan ? " (cable and local network)" : ""}, port ${server.port}, ${pinnedPeers.length} pinned peer(s), source ${values.source}`,
+  `lsimd ${values.rig}: ${server.ports.length} listener(s)${values.lan ? " (Thunderbolt and local network)" : ""}, port ${server.port}, ${pinnedPeers.length} pinned peer(s), source ${values.source}`,
 );

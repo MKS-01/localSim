@@ -50,11 +50,11 @@ import type { Audit } from "./audit/log.ts";
 export interface DaemonOptions {
   /**
    * Concrete IPs to listen on: the bridge address (or loopback in tests), and with `lan` the
-   * rig's network addresses too, so a Mac on the cable and one on the network both reach it.
+   * rig's network addresses too, so a Mac on Thunderbolt and one on the network both reach it.
    * Never a wildcard.
    */
   bind: string | readonly string[];
-  /** Allow addresses on the local network (Wi-Fi, Ethernet), not only the cable. */
+  /** Allow addresses on the local network (Wi-Fi, Ethernet), not only Thunderbolt. */
   lan?: boolean;
   port: number;
   identity: Identity;
@@ -129,7 +129,7 @@ export interface DeviceActions {
 const WILDCARDS = new Set(["0.0.0.0", "::", "::0", "0:0:0:0:0:0:0:0"]);
 
 /**
- * The cable (a Thunderbolt Bridge, bridgeN) and loopback are always allowed. Any other
+ * Thunderbolt (a bridge, bridgeN) and loopback are always allowed. Any other
  * interface is the user's network: only with --lan, the explicit opt-in.
  */
 export function assertLinkAllowed(
@@ -145,7 +145,7 @@ export function assertLinkAllowed(
   if (owner === "lo0" || owner.startsWith("bridge")) return;
   if (!lan) {
     throw new Error(
-      `lsimd: the bind address is on ${owner}, the local network, not the cable; start with --lan to allow it`,
+      `lsimd: the bind address is on ${owner}, the local network, not Thunderbolt; start with --lan to allow it`,
     );
   }
 }
@@ -166,7 +166,7 @@ interface Viewer {
   needKey: boolean;
   /** Which pinned Mac opened this viewer, when it said (see peerOf). */
   by?: string | undefined;
-  /** How this viewer reached the rig: a Mac on the cable drives before one on the network. */
+  /** How this viewer reached the rig: a Mac on Thunderbolt drives before one on the network. */
   via?: Link | undefined;
   /** The feed this viewer watches: a device's name, or "" for the rig's fixed source. */
   feed?: string | undefined;
@@ -174,9 +174,9 @@ interface Viewer {
   drive?: boolean | undefined;
 }
 
-export type Link = "cable" | "network";
+export type Link = "Thunderbolt" | "network";
 
-/** The cable (a Thunderbolt Bridge) and loopback are the cable; anything else is the network. */
+/** Thunderbolt (a bridge) and loopback count as Thunderbolt; anything else is the network. */
 export function linkKind(
   bind: string,
   interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces(),
@@ -185,7 +185,7 @@ export function linkKind(
     Object.entries(interfaces).find(([, addrs]) =>
       (addrs ?? []).some((a) => a.address === bind),
     )?.[0] ?? "";
-  return owner === "lo0" || owner.startsWith("bridge") ? "cable" : "network";
+  return owner === "lo0" || owner.startsWith("bridge") ? "Thunderbolt" : "network";
 }
 
 /** One device's live session, shared by every viewer that chose it. */
@@ -220,7 +220,7 @@ export function sendFrame(ws: ServerWebSocket<Viewer>, key: boolean, bytes: Uint
   return true;
 }
 
-/** The most addresses one lsimd listens on: the cable plus a few network ports. */
+/** The most addresses one lsimd listens on: Thunderbolt plus a few network ports. */
 export const MAX_LISTENERS = 4;
 
 export function createDaemon(opts: DaemonOptions) {
@@ -276,11 +276,11 @@ export function createDaemon(opts: DaemonOptions) {
   const feedOf = (ws: ServerWebSocket<Viewer>) =>
     ws.data.feed === undefined ? undefined : feeds.get(ws.data.feed);
 
-  /** A Mac on the cable drives a shared device; with none on it, every viewer may. */
+  /** A Mac on Thunderbolt drives a shared device; with none on it, every viewer may. */
   function tellDrive(feed: Feed) {
-    const cable = [...feed.viewers].some((w) => w.data.via === "cable");
+    const thunderbolt = [...feed.viewers].some((w) => w.data.via === "Thunderbolt");
     for (const ws of feed.viewers) {
-      const allowed = ws.data.via === "cable" || !cable;
+      const allowed = ws.data.via === "Thunderbolt" || !thunderbolt;
       if ((ws.data.drive ?? true) !== allowed) {
         ws.data.drive = allowed;
         ws.send(JSON.stringify({ type: "drive", allowed }));
@@ -725,7 +725,7 @@ export function createDaemon(opts: DaemonOptions) {
           ) {
             const notice = (level: "info" | "error", text: string) => say(ws, level, text);
             if (!mayDrive(ws)) {
-              notice("error", "A Mac on the cable is driving this device. You can watch.");
+              notice("error", "A Mac on Thunderbolt is driving this device. You can watch.");
               return;
             }
             const actions = feedOf(ws)?.live.actions;

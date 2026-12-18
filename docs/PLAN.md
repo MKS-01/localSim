@@ -3,7 +3,7 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
-## 2026-12-18 · Two Macs on one rig, one on the cable and one on the network
+## 2026-12-18 · Two Macs on one rig, one on Thunderbolt and one on the network
 
 ### Decided
 
@@ -26,8 +26,8 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
   viewers watch it, closed when the last leaves; a new viewer starts on the device shown
   last. The older HTTP `select` still shows a device on every viewer. Rejected: one stream
   per viewer of the same device, which would encode it twice for nothing.
-- **The Mac on the cable drives a shared device; the others watch.** "For now", as the user
-  put it: no Mac on the cable means everyone may drive. It covers touch, keys and device
+- **The Mac on Thunderbolt drives a shared device; the others watch.** "For now", as the user
+  put it: no Mac on Thunderbolt means everyone may drive. It covers touch, keys and device
   actions; boot, stop and install stay open to every pinned Mac. `lsimd` enforces it (the
   viewer only hides what would be refused). Rejected for now: a setting for who drives.
 - **One rig and two Macs by default, one constant to change.** `DEFAULT_MAX_MACS = 2`,
@@ -48,7 +48,7 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
 - Measured behaviour with two real Macs: latency on the Wi-Fi Mac, and what two encoders
   cost the rig's CPU.
-- A per-device setting for who drives, instead of the cable rule.
+- A per-device setting for who drives, instead of the Thunderbolt rule.
 
 ## 2026-12-18 · Rig activity center and device capacity
 
@@ -141,24 +141,24 @@ were removed on 2026-12-18. The Activity tab's capacity panel and workloads list
 those numbers, and `lsimd`'s boot guard does the check. The fields stay on `/v1/rig`
 (additive-only). The memory split and kernel-pressure colour above still stand.
 
-## 2026-12-17 · M0 step 4: the rig without the cable (opt-in)
+## 2026-12-17 · M0 step 4: the rig without Thunderbolt (opt-in)
 
 ### Decided
 
 - **The local network is an opt-in link, pulled forward from M4.** `--lan` on `lsim pin`
   and `lsim rig deploy`; lsimd itself refuses a non-bridge, non-loopback address without
   it (checked against its own interfaces, tested). Same mutual TLS, pinned keys, audit;
-  adb and emulators stay on the rig's loopback. The cable stays the default.
+  adb and emulators stay on the rig's loopback. Thunderbolt stays the default.
 - **The rig's cert names every address it is reached at.** `pin --lan` re-issues it from
   the same key with the bridge and network addresses; a fixed address (DHCP reservation)
   is recommended. Rejected: checking the pin instead of the name, since Bun's WebSocket
   client ignores `checkServerIdentity` (fetch honours it), and the stream is a WebSocket.
 - **`HostName` in `~/.ssh/config` picks the link**, as a name or an IP; the primary's
-  route to it says cable, Wi-Fi or Ethernet, shown in `lsim open` and the page header
+  route to it says Thunderbolt, Wi-Fi or Ethernet, shown in `lsim open` and the page header
   with the live round trip. Network IPs stay out of lsimd's logs and errors.
-- **Measured:** cable 0.97/1.2/1.4 ms (min/avg/max); Wi-Fi to the same rig 5.6/52/93 ms,
+- **Measured:** Thunderbolt 0.97/1.2/1.4 ms (min/avg/max); Wi-Fi to the same rig 5.6/52/93 ms,
   and in a 40-ping run every other ping took 60–300 ms (AWDL hopping the radio, both
-  Macs on channel 44). Ethernet is the cable-free recommendation.
+  Macs on channel 44). Ethernet is the non-Thunderbolt recommendation.
 - **Rejected for now: an AWDL (peer-to-peer Wi-Fi) relay.** With the rig staying on the
   network it shares the radio with infra Wi-Fi, so the spikes remain; 2–4 days plus a
   new radio-range listener for little gain. WebRTC (UDP, no head-of-line blocking) stays
@@ -325,7 +325,7 @@ those numbers, and `lsimd`'s boot guard does the check. The fields stay on `/v1/
 
 ### Roadmap
 
-- **M0 · spike:** pixels across the cable (below).
+- **M0 · spike:** pixels across Thunderbolt (below).
 - **M1 · the Android loop:** rig setup, pair, doctor, devices, boot, open; a viewer with input and
   logcat; remote adb; replace ffmpeg with the Swift encoder.
 - **M2 · builds:** lsim.toml recipes, rsync, warm Gradle, .apk/.aab, install and QR; a

@@ -24,7 +24,7 @@ list's one home; what is still to come is in its "Roadmap" and `docs/PLAN.md`. T
   `DEFAULT_MAX_MACS`). Each is pinned under its own name (`lsim pin --as`, one
   `peers/<name>.crt` on the rig), and with `--lan` `lsimd` opens one listener per address the
   rig's certificate names and announces itself over Bonjour. `lsim pin` only ever adds addresses
-  to that certificate. Each viewer picks its own device; on a shared one the Mac on the cable
+  to that certificate. Each viewer picks its own device; on a shared one the Mac on Thunderbolt
   drives and the rest watch (`lsimd` enforces it). Whatever `lsim scan` hears is untrusted:
   it finds an address, and the pinned keys decide who gets in.
 - This session runs on the Mac. Anything for the rig goes there by rsync/ssh (the

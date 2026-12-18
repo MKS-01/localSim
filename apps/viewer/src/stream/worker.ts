@@ -179,7 +179,7 @@ function connect(url: string): void {
 
   // The proxy accepts the socket before it reaches the rig, so "linked" waits for the
   // rig's first answer; the first ping goes at once to get one quickly.
-  // A pulled cable closes nothing for minutes: silence is what says the rig is gone.
+  // A pulled Thunderbolt cable closes nothing for minutes: silence is what says the rig is gone.
   let lastHeard = performance.now();
   const ping = () => {
     if (performance.now() - lastHeard > SILENT_MS && status !== "unsupported") {

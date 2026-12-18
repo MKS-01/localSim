@@ -10,7 +10,7 @@ export type LinkState =
 
 export interface OpenProps {
   rig: string;
-  /** The link in use: "cable", "Wi-Fi", "Ethernet" or "network". */
+  /** The link in use: "Thunderbolt", "Wi-Fi", "Ethernet" or "network". */
   via?: string;
   url: string;
   link: LinkState | null;

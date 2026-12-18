@@ -24,7 +24,7 @@ interface ViewerState {
   setPosture(avd: string, posture: Posture): void;
   setDevices(devices: Device[] | null): void;
   setShown(avd: string | null): void;
-  /** False while a Mac on the cable drives the shown device: this one watches. */
+  /** False while a Mac on Thunderbolt drives the shown device: this one watches. */
   driving: boolean;
   setDriving(driving: boolean): void;
   setView(view: DevicesView): void;

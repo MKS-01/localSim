@@ -25,7 +25,7 @@ its own device; see [One session, step by step](#one-session-step-by-step).
 - `lsimd` listens on concrete IPs, never a wildcard: the bridge address, and only with
   `--lan` the rig's local-network addresses too (it refuses them otherwise). One listener
   per address, at most 4, all with the same TLS and the same pinned peers, so a Mac on the
-  cable and a Mac on the network can both connect. One bad address stops it before any
+  Thunderbolt and a Mac on the network can both connect. One bad address stops it before any
   listener opens.
 - Every connection is mutual TLS 1.3. Each side trusts only the other's pinned certificate.
   Pairing (M1) exchanges them; until then `lsim pin` swaps them. Each Mac is pinned
@@ -41,7 +41,7 @@ its own device; see [One session, step by step](#one-session-step-by-step).
   `/ws/stream` to `/v1/stream`. Request bodies are capped at 64 KiB, except a build on
   `/api/devices/:avd/install`, which is streamed through, never buffered. The proxy
   answers two paths itself, behind the same session: `GET /local/link` → `{ "via":
-  "cable" | "Wi-Fi" | "Ethernet" | "network" | null }`, and `GET /local/host` → `{ cpu,
+  "Thunderbolt" | "Wi-Fi" | "Ethernet" | "network" | null }`, and `GET /local/host` → `{ cpu,
   memory: HostMemory | null }` for the Mac's own CPU and memory.
 - The rig's certificate names every address it is reached at (`subjectAltName`); `lsim
   pin --lan` re-issues it from the same key to add its network addresses.
@@ -65,7 +65,7 @@ certificate, and the browser holds a session cookie for the proxy.
    `{ "type": "device", "avd": "Pixel_8" }`, and sends a key frame, then video.
 6. **Watch and drive.** Video frames arrive as binary messages. The viewer sends
    `{ "type": "touch", "id": 0, "x": 0.42, "y": 0.77, "down": true }`, `key`, `rotate`,
-   `openUrl` and `app`. If a Mac on the cable is on the same device, this one is told
+   `openUrl` and `app`. If a Mac on Thunderbolt is on the same device, this one is told
    `{ "type": "drive", "allowed": false }` and its input is dropped.
 7. **Answers.** An action's result comes back to the viewer that asked, as
    `{ "type": "notice", "level": "info", "text": "..." }`, and is written to the audit log.
@@ -85,7 +85,7 @@ Every pinned Mac is equal, except for one rule on a shared device.
 | Boot, stop, install, `select` | yes (a boot is refused at the memory limit) | |
 | `touch`, `key`, `rotate`, `posture`, `openUrl`, `app` | | yes |
 
-A Mac may drive unless a Mac on the cable is on the same device and it is not. The rig
+A Mac may drive unless a Mac on Thunderbolt is on the same device and it is not. The rig
 decides this per connection and says so with `drive`; the viewer's VIEW ONLY tag only
 reflects it. An unpinned peer cannot connect at all: the TLS handshake fails.
 
@@ -239,7 +239,7 @@ Text messages are JSON control messages. Binary messages are video frames, rig �
 | `notice` | rig → Mac | `level`: `info` or `error`; `text`: ≤ 500 characters. The answer to one `rotate`, `posture`, `openUrl` or `app`, sent to the viewer that asked; also sent to every viewer when the video source stops |
 | `select` | Mac → rig | `avd`: a running device to show on this connection only, or `null` for none. Others are unaffected. The answer is a `device` message; if the device is not running or can't open, a `notice` with the reason, and the viewer stays where it was |
 | `device` | rig → Mac | `avd`: the device this connection now shows, or `null`. Sent on connect (when the rig serves devices) and on every change |
-| `drive` | rig → Mac | `allowed`: whether this connection may drive the device it shows. Sent only when it changes (a connection may drive until told otherwise). A Mac on the cable drives a device before a Mac on the network does: while one is watching it, the others get `false`, and their `touch`, `key`, `rotate`, `posture`, `openUrl` and `app` are dropped (the actions answer with an error `notice`) |
+| `drive` | rig → Mac | `allowed`: whether this connection may drive the device it shows. Sent only when it changes (a connection may drive until told otherwise). A Mac on Thunderbolt drives a device before a Mac on the network does: while one is watching it, the others get `false`, and their `touch`, `key`, `rotate`, `posture`, `openUrl` and `app` are dropped (the actions answer with an error `notice`) |
 | `log` | rig → Mac | `lines`: up to 200 of `{ t, level, tag, pid, msg }`: `t` ms since the epoch (device clock), `level` one of `V D I W E F`, `tag` ≤ 64 chars, `msg` ≤ 1000 chars (the rig cuts longer ones) |
 
 Touch coordinates are fractions so the viewer needs no device size; `lsimd` scales them

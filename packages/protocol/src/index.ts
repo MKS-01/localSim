@@ -288,7 +288,7 @@ const SelectDevice = z.strictObject({
   avd: AvdName.nullable(),
 });
 /**
- * Whether this connection may drive the device it shows, rig -> Mac. A Mac on the cable
+ * Whether this connection may drive the device it shows, rig -> Mac. A Mac on Thunderbolt
  * drives a device before a Mac on the network does; the others watch. Sent when it changes.
  */
 const Drive = z.strictObject({

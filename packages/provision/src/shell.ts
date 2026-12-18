@@ -14,7 +14,7 @@ export class RigUnreachable extends Error {
   constructor(host: string, reason: string) {
     super(
       `${host} is unreachable over SSH (${reason}).\n` +
-        "Check the cable or Wi-Fi, and HostName for the alias in ~/.ssh/config.",
+        "Check Thunderbolt or Wi-Fi, and HostName for the alias in ~/.ssh/config.",
     );
     this.name = "RigUnreachable";
   }

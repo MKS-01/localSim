@@ -3,11 +3,11 @@ import { mergeAddresses } from "../src/commands/link.ts";
 import { hasHost, sshBlock } from "../src/commands/scan.ts";
 
 test("pinning again never drops an address the rig's certificate already names", () => {
-  // The cable Mac pins first; a Mac on the network adds its address; the cable Mac pins again.
-  const afterCable = mergeAddresses("", ["10.0.0.1"]);
+  // The Thunderbolt Mac pins first; a Mac on the network adds its address; the Thunderbolt Mac pins again.
+  const afterThunderbolt = mergeAddresses("", ["10.0.0.1"]);
   const afterNetwork = mergeAddresses("IP:10.0.0.1", ["192.168.1.20"]);
   expect(afterNetwork).toEqual(["10.0.0.1", "192.168.1.20"]);
-  expect(mergeAddresses(`IP:${afterNetwork.join(",IP:")}`, afterCable)).toEqual(afterNetwork);
+  expect(mergeAddresses(`IP:${afterNetwork.join(",IP:")}`, afterThunderbolt)).toEqual(afterNetwork);
 });
 
 test("the rig is added to ssh config once, and a name or address cannot inject a line", () => {
