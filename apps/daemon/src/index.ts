@@ -11,6 +11,8 @@ import {
   type RawFrame,
   usbDevices,
 } from "@localsim/devices";
+import { advertise } from "@localsim/link";
+import { DEFAULT_MAX_PRIMARIES } from "@localsim/security";
 import {
   encoderArgs,
   encodeSized,
@@ -24,8 +26,11 @@ import { createDaemon } from "./server.ts";
 
 const { values } = parseArgs({
   options: {
-    bind: { type: "string" },
-    // Opt-in: listen on a local-network address (Wi-Fi, Ethernet), not only the cable.
+    // Repeat for each address: the cable's, and with --lan the rig's network ones.
+    bind: { type: "string", multiple: true },
+    // One rig and two Macs by default; raise it to serve more.
+    "max-primaries": { type: "string", default: String(DEFAULT_MAX_PRIMARIES) },
+    // Opt-in: listen on local-network addresses (Wi-Fi, Ethernet), not only the cable.
     lan: { type: "boolean", default: false },
     port: { type: "string", default: "7412" },
     home: { type: "string", default: join(homedir(), ".lsim") },
@@ -40,7 +45,7 @@ const { values } = parseArgs({
   },
 });
 
-if (!values.bind) {
+if (!values.bind?.length) {
   console.error("lsimd: --bind <bridge address> is required (never a wildcard)");
   process.exit(2);
 }
@@ -82,6 +87,7 @@ const server = createDaemon({
     cert: readFileSync(join(values.home, "identity.crt"), "utf8"),
   },
   pinnedPeers,
+  maxPrimaries: Number(values["max-primaries"]),
   peerNames: peerFiles.map((f) => f.slice(0, -".crt".length)),
   rig: values.rig,
   version: "0.0.0-m0",
@@ -94,7 +100,13 @@ const server = createDaemon({
   recentAudit: (n) => recentAudit(auditPath, n),
 });
 
+// Only a rig opted onto the network announces itself, as a callsign and a port.
+if (values.lan) {
+  const announce = advertise(values.rig, server.port);
+  process.on("exit", () => announce.stop());
+}
+
 // Callsign and counts only: no usernames, hostnames or paths in logs.
 console.log(
-  `lsimd ${values.rig}: listening on ${values.lan ? "the local network" : values.bind}:${server.port}, ${pinnedPeers.length} pinned peer(s), source ${values.source}`,
+  `lsimd ${values.rig}: ${server.ports.length} listener(s)${values.lan ? " (cable and local network)" : ""}, port ${server.port}, ${pinnedPeers.length} pinned peer(s), source ${values.source}`,
 );

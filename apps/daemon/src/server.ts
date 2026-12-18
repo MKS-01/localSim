@@ -37,15 +37,24 @@ import {
   type RigStatus,
   type Workload,
 } from "@localsim/protocol";
-import { fingerprint, type Identity, mtlsServerOptions } from "@localsim/security";
+import {
+  DEFAULT_MAX_PRIMARIES,
+  fingerprint,
+  type Identity,
+  mtlsServerOptions,
+} from "@localsim/security";
 import type { EncodedFrame } from "@localsim/stream";
 import type { Server, ServerWebSocket } from "bun";
 import type { Audit } from "./audit/log.ts";
 
 export interface DaemonOptions {
-  /** One concrete IP: the bridge address (or loopback in tests). Never a wildcard. */
-  bind: string;
-  /** Allow an address on the local network (Wi-Fi, Ethernet), not only the cable. */
+  /**
+   * Concrete IPs to listen on: the bridge address (or loopback in tests), and with `lan` the
+   * rig's network addresses too, so a Mac on the cable and one on the network both reach it.
+   * Never a wildcard.
+   */
+  bind: string | readonly string[];
+  /** Allow addresses on the local network (Wi-Fi, Ethernet), not only the cable. */
   lan?: boolean;
   port: number;
   identity: Identity;
@@ -82,7 +91,11 @@ export interface DaemonOptions {
     /** A private folder (0700) for uploads while they install. */
     uploads: string;
   };
-  /** Names of pinnedPeers, by index (callsigns such as "primary"). */
+  /** How a listener's address reaches the rig; tests set it, the default reads the interfaces. */
+  linkOf?: (bind: string) => Link;
+  /** Most Macs one rig serves (default 2). More pinned certificates than this stop the daemon. */
+  maxPrimaries?: number;
+  /** Names of pinnedPeers, by index (callsigns such as "primary"). Also the names a primary may sign its requests with. */
   peerNames?: readonly string[];
   /** What the stream shows, for /v1/rig: "emulator", "test-pattern". */
   source?: string;
@@ -151,6 +164,44 @@ export function assertSingleInterface(bind: string): void {
 interface Viewer {
   /** True until this viewer gets a key frame: inter frames are useless without one. */
   needKey: boolean;
+  /** Which pinned primary opened this viewer, when it said (see peerOf). */
+  by?: string | undefined;
+  /** How this viewer reached the rig: a Mac on the cable drives before one on the network. */
+  via?: Link | undefined;
+  /** The feed this viewer watches: a device's name, or "" for the rig's fixed source. */
+  feed?: string | undefined;
+  /** What this viewer was last told about driving; unset means it may. */
+  drive?: boolean | undefined;
+}
+
+export type Link = "cable" | "network";
+
+/** The cable (a Thunderbolt Bridge) and loopback are the cable; anything else is the network. */
+export function linkKind(
+  bind: string,
+  interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces(),
+): Link {
+  const owner =
+    Object.entries(interfaces).find(([, addrs]) =>
+      (addrs ?? []).some((a) => a.address === bind),
+    )?.[0] ?? "";
+  return owner === "lo0" || owner.startsWith("bridge") ? "cable" : "network";
+}
+
+/** One device's live session, shared by every viewer that chose it. */
+interface Feed {
+  /** The device, or null for the rig's fixed source. */
+  avd: string | null;
+  live: Live;
+  viewers: Set<ServerWebSocket<Viewer>>;
+  /** The frames since the last key frame: a new viewer is caught up from this, not made to wait. */
+  gop: Uint8Array[];
+  history: LogLine[];
+  pending: LogLine[];
+  /** Bytes and time of the frames sent in the last 2 s, for the Activity page's stream column. */
+  sent: { t: number; n: number }[];
+  /** False once closed: its loops end at their next item. */
+  open: boolean;
 }
 
 /** Sends one frame to one viewer, or drops it. Returns whether it was sent. */
@@ -169,9 +220,35 @@ export function sendFrame(ws: ServerWebSocket<Viewer>, key: boolean, bytes: Uint
   return true;
 }
 
+/** The most addresses one lsimd listens on: the cable plus a few network ports. */
+export const MAX_LISTENERS = 4;
+
 export function createDaemon(opts: DaemonOptions) {
-  assertSingleInterface(opts.bind);
-  assertLinkAllowed(opts.bind, opts.lan ?? false);
+  const binds = [...new Set(typeof opts.bind === "string" ? [opts.bind] : opts.bind)];
+  if (binds.length === 0 || binds.length > MAX_LISTENERS) {
+    throw new Error(`lsimd: between 1 and ${MAX_LISTENERS} bind addresses, got ${binds.length}`);
+  }
+  for (const bind of binds) {
+    assertSingleInterface(bind);
+    assertLinkAllowed(bind, opts.lan ?? false);
+  }
+  const maxPrimaries = opts.maxPrimaries ?? DEFAULT_MAX_PRIMARIES;
+  if (opts.pinnedPeers.length > maxPrimaries) {
+    throw new Error(
+      `lsimd: ${opts.pinnedPeers.length} Macs are pinned but this rig serves ${maxPrimaries}; raise it with --max-primaries or unpin one`,
+    );
+  }
+  // A primary names itself so the audit log can say which Mac acted. It is a label from a
+  // peer that already passed mutual TLS, not a second proof of who it is.
+  const peerNames = new Set(opts.peerNames ?? []);
+  const peerOf = (req: Request) => {
+    const from = req.headers.get("x-lsim-from");
+    return from && peerNames.has(from) ? from : null;
+  };
+  const byOf = (req: Request) => {
+    const by = peerOf(req);
+    return by ? { by } : {};
+  };
   const hello: Hello = {
     protocol: PROTOCOL_VERSION,
     daemon: "lsimd",
@@ -180,15 +257,12 @@ export function createDaemon(opts: DaemonOptions) {
   };
   const started = Date.now();
   const viewers = new Set<ServerWebSocket<Viewer>>();
-  // The frames since the last key frame. Screen-change sources (the emulator) send nothing
-  // while the picture is still, so a new viewer is caught up from this instead of waiting.
-  let gop: Uint8Array[] = [];
-  // Logs: a bounded history for new viewers, and a 100 ms flush to everyone connected.
-  let history: LogLine[] = [];
-  let pending: LogLine[] = [];
-  let live: Live = { avd: null };
-  // Each attach bumps this; loops of an older session see the change and stop.
-  let generation = 0;
+  // One feed per device somebody is watching; each viewer picks its own.
+  const feeds = new Map<string, Feed>();
+  const opening = new Map<string, Promise<Feed | string>>();
+  // The device most recently shown: where a new viewer starts, and what /v1/devices calls active.
+  let lastAvd: string | null = null;
+  const WINDOW_MS = 2000;
 
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   const reply = (r: ActionReply, status?: number) =>
@@ -196,69 +270,185 @@ export function createDaemon(opts: DaemonOptions) {
       { ok: r.ok, text: r.text.slice(0, 500), ...(r.confirm ? { confirm: true } : {}) },
       status ?? (r.ok ? 200 : 409),
     );
-  // Bytes and time of the frames sent in the last 2 s, for the Activity page's stream column.
-  let sent: { t: number; n: number }[] = [];
-  const WINDOW_MS = 2000;
+  const say = (ws: ServerWebSocket<Viewer>, level: "info" | "error", text: string) =>
+    ws.send(JSON.stringify({ type: "notice", level, text: text.slice(0, 500) }));
 
-  function broadcastDevice() {
-    if (!opts.devices) return;
-    const text = JSON.stringify({ type: "device", avd: live.avd });
-    for (const ws of viewers) ws.send(text);
+  const feedOf = (ws: ServerWebSocket<Viewer>) =>
+    ws.data.feed === undefined ? undefined : feeds.get(ws.data.feed);
+
+  /** A Mac on the cable drives a shared device; with none on it, every viewer may. */
+  function tellDrive(feed: Feed) {
+    const cable = [...feed.viewers].some((w) => w.data.via === "cable");
+    for (const ws of feed.viewers) {
+      const allowed = ws.data.via === "cable" || !cable;
+      if ((ws.data.drive ?? true) !== allowed) {
+        ws.data.drive = allowed;
+        ws.send(JSON.stringify({ type: "drive", allowed }));
+      }
+    }
   }
+  const mayDrive = (ws: ServerWebSocket<Viewer>) => ws.data.drive ?? true;
 
-  /** Shows a new source on the stream; the old one's loops end at their next item. */
-  function attach(next: Live) {
-    live.close?.();
-    generation++;
-    const mine = generation;
-    live = next;
-    gop = [];
-    sent = [];
-    history = [];
-    pending = [];
-    for (const ws of viewers) ws.data.needKey = true;
-    broadcastDevice();
-
-    const video = next.video;
+  /** Starts a feed's loops; they end when it closes. */
+  function startFeed(live: Live): Feed {
+    const feed: Feed = {
+      avd: live.avd,
+      live,
+      viewers: new Set(),
+      gop: [],
+      history: [],
+      pending: [],
+      sent: [],
+      open: true,
+    };
+    feeds.set(live.avd ?? "", feed);
+    const video = live.video;
     if (video) {
       void (async () => {
         for await (const f of video) {
-          if (mine !== generation) break;
+          if (!feed.open) break;
           const bytes = encodeVideoFrame({
             key: f.key,
             captureUs: Date.now() * 1000,
             data: f.annexb,
           });
           const now = Date.now();
-          sent.push({ t: now, n: f.annexb.byteLength });
-          while (sent[0] && now - sent[0].t > WINDOW_MS) sent.shift();
-          if (f.key) gop = [bytes];
-          else if (gop.length > 0) gop.push(bytes);
-          for (const ws of viewers) sendFrame(ws, f.key, bytes);
+          feed.sent.push({ t: now, n: f.annexb.byteLength });
+          while (feed.sent[0] && now - feed.sent[0].t > WINDOW_MS) feed.sent.shift();
+          if (f.key) feed.gop = [bytes];
+          else if (feed.gop.length > 0) feed.gop.push(bytes);
+          for (const ws of feed.viewers) sendFrame(ws, f.key, bytes);
         }
       })().catch((e) => {
         const why = (e as Error).message;
         console.error(`lsimd: video source stopped: ${why}`);
         // Say so on the page too: a stream that just goes quiet looks like a hang.
-        if (mine !== generation) return;
-        const text = `The rig stopped sending video${next.avd ? ` for ${next.avd}` : ""}: ${why}`;
-        for (const ws of viewers) {
-          ws.send(JSON.stringify({ type: "notice", level: "error", text: text.slice(0, 500) }));
-        }
+        if (!feed.open) return;
+        const text = `The rig stopped sending video${live.avd ? ` for ${live.avd}` : ""}: ${why}`;
+        for (const ws of feed.viewers) say(ws, "error", text);
       });
     }
-    const logs = next.logs;
+    const logs = live.logs;
     if (logs) {
       void (async () => {
         for await (const line of logs) {
-          if (mine !== generation) break;
-          history.push(line);
-          if (history.length > LOG_HISTORY) history.splice(0, history.length - LOG_HISTORY);
-          pending.push(line);
+          if (!feed.open) break;
+          feed.history.push(line);
+          if (feed.history.length > LOG_HISTORY) {
+            feed.history.splice(0, feed.history.length - LOG_HISTORY);
+          }
+          feed.pending.push(line);
         }
       })().catch((e) => console.error(`lsimd: log source stopped: ${(e as Error).message}`));
     }
+    return feed;
   }
+
+  function tellDevice(ws: ServerWebSocket<Viewer>, avd: string | null) {
+    if (opts.devices) ws.send(JSON.stringify({ type: "device", avd }));
+  }
+
+  /** Puts a viewer on a feed and catches it up. */
+  function watch(ws: ServerWebSocket<Viewer>, feed: Feed) {
+    feed.viewers.add(ws);
+    ws.data.feed = feed.avd ?? "";
+    ws.data.needKey = true;
+    if (feed.avd) lastAvd = feed.avd;
+    tellDevice(ws, feed.avd);
+    for (const [i, bytes] of feed.gop.entries()) sendFrame(ws, i === 0, bytes);
+    for (const text of logBatches(feed.history)) ws.send(text);
+    tellDrive(feed);
+  }
+
+  /** Takes a viewer off its feed. A device nobody watches is closed, freeing the rig. */
+  function unwatch(ws: ServerWebSocket<Viewer>) {
+    const feed = feedOf(ws);
+    ws.data.feed = undefined;
+    if (!feed) return;
+    feed.viewers.delete(ws);
+    if (feed.viewers.size === 0 && feed.avd !== null) closeFeed(feed);
+    else tellDrive(feed);
+  }
+
+  /** Ends a feed; whoever still watches it is shown nothing. */
+  function closeFeed(feed: Feed) {
+    if (!feed.open) return;
+    feed.open = false;
+    feed.live.close?.();
+    feeds.delete(feed.avd ?? "");
+    if (lastAvd === feed.avd) lastAvd = null;
+    for (const ws of [...feed.viewers]) {
+      feed.viewers.delete(ws);
+      ws.data.feed = undefined;
+      ws.data.drive = undefined;
+      tellDevice(ws, null);
+    }
+  }
+
+  /** The feed for a running device, opening its session on first use; or the reason it can't. */
+  function feedFor(avd: string): Promise<Feed | string> {
+    const have = feeds.get(avd);
+    if (have) return Promise.resolve(have);
+    const pending = opening.get(avd);
+    if (pending) return pending;
+    const mgr = opts.devices?.manager;
+    const started = (async (): Promise<Feed | string> => {
+      if (!mgr) return "This rig has no device manager.";
+      const device = (await mgr.list()).find((d) => d.avd === avd);
+      if (!device) return `No device named ${avd} on this rig.`;
+      let why = "";
+      const session = await mgr.open(avd).catch((e) => {
+        why = e instanceof OpenError ? e.message : "";
+        return null;
+      });
+      if (!session) return why || `${device.name} is not running.`;
+      return startFeed({
+        avd,
+        video:
+          session.video ?? (session.pictures ? opts.devices?.encode(session.pictures) : undefined),
+        logs: session.logs,
+        input: session.input,
+        actions: session.actions,
+        close: session.close,
+      });
+    })().finally(() => opening.delete(avd));
+    opening.set(avd, started);
+    return started;
+  }
+
+  /** Shows a device (or none) to one viewer. A failure leaves it where it was, and says why. */
+  async function show(ws: ServerWebSocket<Viewer>, avd: string | null) {
+    if (avd === null) {
+      unwatch(ws);
+      tellDevice(ws, null);
+      return;
+    }
+    if (feedOf(ws)?.avd === avd) return tellDevice(ws, avd);
+    const feed = await feedFor(avd);
+    if (typeof feed === "string") {
+      say(ws, "error", feed);
+      tellDevice(ws, feedOf(ws)?.avd ?? null);
+      return;
+    }
+    // The viewer may have gone, or moved on, while the session opened.
+    if (ws.readyState !== 1) {
+      if (feed.viewers.size === 0) closeFeed(feed);
+      return;
+    }
+    unwatch(ws);
+    watch(ws, feed);
+  }
+
+  const streamOf = (feed: Feed | undefined) => {
+    const cutoff = Date.now() - WINDOW_MS;
+    const recent = (feed?.sent ?? []).filter((f) => f.t >= cutoff);
+    return {
+      fps: Math.round((recent.length / (WINDOW_MS / 1000)) * 10) / 10,
+      mbps:
+        Math.round(((recent.reduce((a, f) => a + f.n, 0) * 8) / (WINDOW_MS / 1000) / 1e6) * 10) /
+        10,
+    };
+  };
 
   /** The rig's memory and how many emulators it holds; `avd` sizes the next one. */
   async function capacityNow(avd?: string) {
@@ -293,17 +483,9 @@ export function createDaemon(opts: DaemonOptions) {
       capacityNow(),
       mgr?.workloads?.().catch(() => []) ?? [],
     ]);
-    const cutoff = Date.now() - WINDOW_MS;
-    const recent = sent.filter((f) => f.t >= cutoff);
-    const stream = {
-      fps: Math.round((recent.length / (WINDOW_MS / 1000)) * 10) / 10,
-      mbps:
-        Math.round(((recent.reduce((a, f) => a + f.n, 0) * 8) / (WINDOW_MS / 1000) / 1e6) * 10) /
-        10,
-    };
     const workloads: Workload[] = rows.map((r) => ({
       ...r,
-      stream: live.avd === r.id ? stream : null,
+      stream: feeds.has(r.id) ? streamOf(feeds.get(r.id)) : null,
     }));
     // Everything that is not a device: macOS, lsimd, adb. One row, so no process is named.
     const used = cap?.memory
@@ -348,7 +530,12 @@ export function createDaemon(opts: DaemonOptions) {
       const cap = device.kind === "usb" ? null : (await capacityNow(avd))?.capacity;
       const guard = cap ? bootGuard(cap) : "ok";
       if (cap && guard === "refuse") {
-        opts.audit?.({ action: "device.boot", target: `${avd} (refused: full)`, ok: false });
+        opts.audit?.({
+          action: "device.boot",
+          target: `${avd} (refused: full)`,
+          ok: false,
+          ...byOf(req),
+        });
         return reply({
           ok: false,
           text: `${opts.rig} is full: ${cap.running} of ${cap.max}. Stop a device first, or pick a smaller one.`,
@@ -362,32 +549,31 @@ export function createDaemon(opts: DaemonOptions) {
         });
       }
       const r = await mgr.boot(avd);
-      opts.audit?.({ action: "device.boot", target: avd, ok: r.ok });
+      opts.audit?.({ action: "device.boot", target: avd, ok: r.ok, ...byOf(req) });
       return reply(r);
     }
     if (action === "stop") {
-      if (live.avd === avd) attach({ avd: null });
+      const watched = feeds.get(avd);
+      if (watched) closeFeed(watched);
       const r = await mgr.stop(avd);
-      opts.audit?.({ action: "device.stop", target: avd, ok: r.ok });
+      opts.audit?.({ action: "device.stop", target: avd, ok: r.ok, ...byOf(req) });
       return reply(r);
     }
     if (action === "select") {
-      if (live.avd === avd) return reply({ ok: true, text: `Showing ${device.name}.` });
-      let why = "";
-      const session = await mgr.open(avd).catch((e) => {
-        why = e instanceof OpenError ? e.message : "";
-        return null;
-      });
-      if (!session) return reply({ ok: false, text: why || `${device.name} is not running.` });
-      attach({
-        avd,
-        video:
-          session.video ?? (session.pictures ? opts.devices?.encode(session.pictures) : undefined),
-        logs: session.logs,
-        input: session.input,
-        actions: session.actions,
-        close: session.close,
-      });
+      // The older way: show it on every connected viewer. A viewer now picks its own over the stream.
+      if (device.state !== "running") {
+        return reply({ ok: false, text: `${device.name} is not running.` });
+      }
+      const feed = viewers.size > 0 ? await feedFor(avd) : null;
+      if (typeof feed === "string") return reply({ ok: false, text: feed });
+      lastAvd = avd;
+      if (feed) {
+        for (const ws of viewers) {
+          if (feedOf(ws) === feed) continue;
+          unwatch(ws);
+          watch(ws, feed);
+        }
+      }
       return reply({ ok: true, text: `Showing ${device.name}.` });
     }
     if (action === "install") return install(req, avd, device.name, device.state);
@@ -409,7 +595,7 @@ export function createDaemon(opts: DaemonOptions) {
     mkdirSync(uploads, { recursive: true, mode: 0o700 });
     const path = join(uploads, `${randomBytes(12).toString("hex")}.apk`);
     const audit = (ok: boolean) =>
-      opts.audit?.({ action: "install", target: `${avd} (${mb(declared)})`, ok });
+      opts.audit?.({ action: "install", target: `${avd} (${mb(declared)})`, ok, ...byOf(req) });
     try {
       // Streamed to a private file and counted as it comes: never held whole in memory.
       const file = Bun.file(path).writer();
@@ -471,103 +657,128 @@ export function createDaemon(opts: DaemonOptions) {
     };
   }
 
-  const server = Bun.serve<Viewer>({
-    hostname: opts.bind,
-    port: opts.port,
-    tls: mtlsServerOptions(opts.identity, opts.pinnedPeers),
-    // Builds are the one large body; every handler checks its own limit.
-    maxRequestBodySize: LIMITS.installBytes,
-    routes: {
-      "/v1/hello": { GET: () => Response.json(hello) },
-      "/v1/rig": { GET: async () => json(await rigStatus()) },
-      "/v1/activity": { GET: async () => json(await activity()) },
-      "/v1/devices": {
-        GET: async () => {
-          const devices = (await opts.devices?.manager.list()) ?? [];
-          // A device that stopped under us is no longer shown.
-          if (live.avd && !devices.some((d) => d.avd === live.avd && d.state === "running")) {
-            attach({ avd: null });
-          }
-          return json({ devices, active: live.avd } satisfies DeviceList);
+  const listen = (hostname: string) => {
+    const via = (opts.linkOf ?? linkKind)(hostname);
+    return Bun.serve<Viewer>({
+      hostname,
+      port: opts.port,
+      tls: mtlsServerOptions(opts.identity, opts.pinnedPeers),
+      // Builds are the one large body; every handler checks its own limit.
+      maxRequestBodySize: LIMITS.installBytes,
+      routes: {
+        "/v1/hello": { GET: () => Response.json(hello) },
+        "/v1/rig": { GET: async () => json(await rigStatus()) },
+        "/v1/activity": { GET: async () => json(await activity()) },
+        "/v1/devices": {
+          GET: async () => {
+            const devices = (await opts.devices?.manager.list()) ?? [];
+            // A device that stopped under us is no longer shown.
+            for (const feed of [...feeds.values()]) {
+              const gone = !devices.some((d) => d.avd === feed.avd && d.state === "running");
+              if (feed.avd !== null && gone) closeFeed(feed);
+            }
+            return json({ devices, active: lastAvd } satisfies DeviceList);
+          },
         },
+        "/v1/devices/:avd/:action": { POST: deviceAction },
+        "/v1/stream": (req: Request, srv: Server<Viewer>) =>
+          srv.upgrade(req, { data: { needKey: true, by: peerOf(req) ?? undefined, via } })
+            ? undefined
+            : new Response("expected a WebSocket upgrade", { status: 426 }),
       },
-      "/v1/devices/:avd/:action": { POST: deviceAction },
-      "/v1/stream": (req: Request, srv: Server<Viewer>) =>
-        srv.upgrade(req, { data: { needKey: true } })
-          ? undefined
-          : new Response("expected a WebSocket upgrade", { status: 426 }),
-    },
-    fetch: () => new Response("not found", { status: 404 }),
-    websocket: {
-      maxPayloadLength: LIMITS.controlMessageBytes,
-      open(ws) {
-        viewers.add(ws);
-        if (opts.devices) ws.send(JSON.stringify({ type: "device", avd: live.avd }));
-        for (const [i, bytes] of gop.entries()) sendFrame(ws, i === 0, bytes);
-        for (const text of logBatches(history)) ws.send(text);
-      },
-      close(ws) {
-        viewers.delete(ws);
-      },
-      message(ws, raw) {
-        const msg = parseControl(raw);
-        if (!msg.ok) {
-          // 1008 = policy violation: one bad message ends the session.
-          ws.close(1008, msg.reason);
-          return;
-        }
-        const m = msg.value;
-        if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", id: m.id }));
-        else if (m.type === "touch") live.input?.touch(m.id, m.x, m.y, m.down);
-        else if (m.type === "key") live.input?.key(m.key);
-        else if (
-          m.type === "rotate" ||
-          m.type === "posture" ||
-          m.type === "openUrl" ||
-          m.type === "app"
-        ) {
-          const notice = (level: "info" | "error", text: string) =>
-            ws.send(JSON.stringify({ type: "notice", level, text: text.slice(0, 500) }));
-          const actions = live.actions;
-          if (!actions) {
-            notice(
-              "error",
-              opts.devices
-                ? "Open a running device first."
-                : "This rig's source has no device actions.",
-            );
+      fetch: () => new Response("not found", { status: 404 }),
+      websocket: {
+        maxPayloadLength: LIMITS.controlMessageBytes,
+        open(ws) {
+          viewers.add(ws);
+          // A new viewer starts on what was shown last, and can pick another.
+          const start = (lastAvd !== null ? feeds.get(lastAvd) : undefined) ?? feeds.get("");
+          if (start) watch(ws, start);
+          else {
+            tellDevice(ws, null);
+            if (lastAvd !== null) void show(ws, lastAvd);
+          }
+        },
+        close(ws) {
+          viewers.delete(ws);
+          unwatch(ws);
+        },
+        message(ws, raw) {
+          const msg = parseControl(raw);
+          if (!msg.ok) {
+            // 1008 = policy violation: one bad message ends the session.
+            ws.close(1008, msg.reason);
             return;
           }
-          const fold = actions.posture?.bind(actions);
-          const [action, target, run] =
-            m.type === "rotate"
-              ? ["rotate", m.to, () => actions.rotate(m.to)]
-              : m.type === "posture"
-                ? [
-                    "posture",
-                    m.to,
-                    async (): Promise<ActionResult> =>
-                      fold ? fold(m.to) : { ok: false, text: "This device does not fold." },
-                  ]
-                : m.type === "openUrl"
-                  ? ["openUrl", m.url, () => actions.openUrl(m.url)]
-                  : [`app.${m.action}`, m.package, () => actions.app(m.action, m.package)];
-          run()
-            .catch((e: unknown): ActionResult => ({ ok: false, text: (e as Error).message }))
-            .then((r) => {
-              opts.audit?.({ action, target, ok: r.ok });
-              notice(r.ok ? "info" : "error", r.text);
-            });
-        } else if (m.type === "log" || m.type === "notice" || m.type === "device") {
-          ws.close(1008, `${m.type} is rig -> primary only`);
-        }
+          const m = msg.value;
+          if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", id: m.id }));
+          else if (m.type === "select") void show(ws, m.avd);
+          else if (m.type === "touch") {
+            if (mayDrive(ws)) feedOf(ws)?.live.input?.touch(m.id, m.x, m.y, m.down);
+          } else if (m.type === "key") {
+            if (mayDrive(ws)) feedOf(ws)?.live.input?.key(m.key);
+          } else if (
+            m.type === "rotate" ||
+            m.type === "posture" ||
+            m.type === "openUrl" ||
+            m.type === "app"
+          ) {
+            const notice = (level: "info" | "error", text: string) => say(ws, level, text);
+            if (!mayDrive(ws)) {
+              notice("error", "A Mac on the cable is driving this device. You can watch.");
+              return;
+            }
+            const actions = feedOf(ws)?.live.actions;
+            if (!actions) {
+              notice(
+                "error",
+                opts.devices
+                  ? "Open a running device first."
+                  : "This rig's source has no device actions.",
+              );
+              return;
+            }
+            const fold = actions.posture?.bind(actions);
+            const [action, target, run] =
+              m.type === "rotate"
+                ? ["rotate", m.to, () => actions.rotate(m.to)]
+                : m.type === "posture"
+                  ? [
+                      "posture",
+                      m.to,
+                      async (): Promise<ActionResult> =>
+                        fold ? fold(m.to) : { ok: false, text: "This device does not fold." },
+                    ]
+                  : m.type === "openUrl"
+                    ? ["openUrl", m.url, () => actions.openUrl(m.url)]
+                    : [`app.${m.action}`, m.package, () => actions.app(m.action, m.package)];
+            run()
+              .catch((e: unknown): ActionResult => ({ ok: false, text: (e as Error).message }))
+              .then((r) => {
+                opts.audit?.({
+                  action,
+                  target,
+                  ok: r.ok,
+                  ...(ws.data.by ? { by: ws.data.by } : {}),
+                });
+                notice(r.ok ? "info" : "error", r.text);
+              });
+          } else if (
+            m.type === "log" ||
+            m.type === "notice" ||
+            m.type === "device" ||
+            m.type === "drive"
+          ) {
+            ws.close(1008, `${m.type} is rig -> primary only`);
+          }
+        },
       },
-    },
-  });
+    });
+  };
 
   // A fixed source (the test pattern, tests) is shown from the start.
   if (opts.video || opts.logs || opts.input || opts.actions) {
-    attach({
+    startFeed({
       avd: null,
       video: opts.video,
       logs: opts.logs,
@@ -577,15 +788,33 @@ export function createDaemon(opts: DaemonOptions) {
   }
 
   const flush = setInterval(() => {
-    if (pending.length === 0) return;
-    const batch = pending;
-    pending = [];
-    if (viewers.size === 0) return;
-    for (const text of logBatches(batch)) for (const ws of viewers) ws.send(text);
+    for (const feed of feeds.values()) {
+      if (feed.pending.length === 0) continue;
+      const batch = feed.pending;
+      feed.pending = [];
+      for (const text of logBatches(batch)) for (const ws of feed.viewers) ws.send(text);
+    }
   }, 100);
   flush.unref(); // never what keeps the process alive
 
-  return server;
+  const servers: Server<Viewer>[] = [];
+  try {
+    for (const bind of binds) servers.push(listen(bind));
+  } catch (e) {
+    // One address that can't be bound must not leave the others listening.
+    for (const s of servers) s.stop(true);
+    clearInterval(flush);
+    throw e;
+  }
+  return {
+    /** The first listener's port; with port 0 each listener gets its own, see `ports`. */
+    port: servers[0]?.port ?? opts.port,
+    ports: servers.map((s) => s.port ?? opts.port),
+    stop: (force?: boolean) => {
+      clearInterval(flush);
+      for (const s of servers) s.stop(force);
+    },
+  };
 }
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;

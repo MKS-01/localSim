@@ -9,13 +9,18 @@ export const COMMANDS = [
   { name: "doctor", args: "[--rig <ssh-alias>]", desc: "check the rig, change nothing" },
   { name: "rig setup", args: "[--rig <ssh-alias>]", desc: "install what can be automated" },
   {
+    name: "scan",
+    args: "[--rig <name>] [--write] [--user <name>]",
+    desc: "find the rig on this network (Wi-Fi), add it to ssh",
+  },
+  {
     name: "pin",
-    args: "[--rig <ssh-alias>] [--lan]",
-    desc: "pin this Mac and the rig to each other (--lan: name its network addresses too)",
+    args: "[--rig <ssh-alias>] [--lan] [--as <name>] [--max-primaries <n>]",
+    desc: "pin this Mac and the rig (--lan: network too; --as: name this Mac)",
   },
   {
     name: "rig deploy",
-    args: "[--source test-pattern|emulator] [--lan]",
+    args: "[--source test-pattern|emulator] [--lan] [--max-primaries <n>]",
     desc: "copy lsimd to the rig and start it",
   },
 ] as const;

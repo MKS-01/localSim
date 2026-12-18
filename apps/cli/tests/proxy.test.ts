@@ -15,6 +15,7 @@ let base: string;
 let host: string;
 let origin: string;
 let cookie: string;
+let streamFrom: string | null = null;
 
 beforeAll(async () => {
   rig = Bun.serve({
@@ -22,11 +23,14 @@ beforeAll(async () => {
     port: 0,
     tls: mtlsServerOptions(rigId, [alpha.cert]),
     routes: {
-      "/v1/hello": () => Response.json({ rig: "rig-alpha" }),
+      "/v1/hello": (req) =>
+        Response.json({ rig: "rig-alpha", from: req.headers.get("x-lsim-from") }),
       "/v1/devices/:avd/install": async (req) =>
         Response.json({ bytes: (await req.arrayBuffer()).byteLength }),
-      "/v1/stream": (req, srv) =>
-        srv.upgrade(req, { data: undefined }) ? undefined : new Response(),
+      "/v1/stream": (req, srv) => {
+        streamFrom = req.headers.get("x-lsim-from");
+        return srv.upgrade(req, { data: undefined }) ? undefined : new Response();
+      },
     },
     websocket: {
       open(ws) {
@@ -48,6 +52,7 @@ beforeAll(async () => {
   proxy = createProxy({
     port: 0,
     rig: { url: `https://127.0.0.1:${rig.port}`, tls: mtlsClientOptions(alpha, rigId.cert) },
+    as: "primary-bravo",
     assets: (path) =>
       path === "/"
         ? new Response("<!doctype html><title>viewer</title>", {
@@ -158,7 +163,8 @@ describe("forwarding to the rig", () => {
   test("a same-origin API call reaches the rig over mTLS", async () => {
     const res = await get("/api/hello", { origin });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ rig: "rig-alpha" });
+    // The rig is told which Mac is asking, on a request and on the stream.
+    expect(await res.json()).toEqual({ rig: "rig-alpha", from: "primary-bravo" });
   });
 
   test("refuses an oversized body, except a build on the install path", async () => {
@@ -213,6 +219,7 @@ describe("stream WebSocket", () => {
     });
     ws.send(JSON.stringify({ type: "ping", id: 42 }));
     expect(JSON.parse(await reply)).toEqual({ type: "pong", id: 42 });
+    expect(streamFrom).toBe("primary-bravo");
     ws.close();
   });
 

@@ -36,6 +36,7 @@ const base = {
   port: 0,
   identity: rig,
   pinnedPeers: [alpha.cert],
+  peerNames: ["alpha"],
   rig: "rig-alpha",
   version: "0.0.0",
 } as const;
@@ -49,9 +50,10 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function open(port: number | undefined) {
+async function open(port: number | undefined, from?: string) {
   const ws = new WebSocket(`wss://127.0.0.1:${port}/v1/stream`, {
     tls: mtlsClientOptions(alpha, rig.cert),
+    ...(from ? { headers: { "x-lsim-from": from } } : {}),
   });
   await new Promise<void>((r) => (ws.onopen = () => r()));
   return ws;
@@ -67,8 +69,8 @@ function nextNotice(ws: WebSocket) {
   });
 }
 
-test("an action runs, answers with a notice, and is audited", async () => {
-  const ws = await open(withActions.port);
+test("an action runs, answers with a notice, and is audited by the primary's name", async () => {
+  const ws = await open(withActions.port, "alpha");
   const ok = nextNotice(ws);
   ws.send(JSON.stringify({ type: "app", action: "uninstall", package: "dev.localsim.movieshelf" }));
   expect(await ok).toEqual({ type: "notice", level: "info", text: "done" } as never);
@@ -82,11 +84,21 @@ test("an action runs, answers with a notice, and is audited", async () => {
     .trim()
     .split("\n")
     .map((l) => JSON.parse(l));
-  expect(lines.map((l) => [l.action, l.target, l.ok])).toEqual([
-    ["app.uninstall", "dev.localsim.movieshelf", true],
-    ["app.launch", "dev.localsim.movieshelf", false],
+  expect(lines.map((l) => [l.action, l.target, l.ok, l.by])).toEqual([
+    ["app.uninstall", "dev.localsim.movieshelf", true, "alpha"],
+    ["app.launch", "dev.localsim.movieshelf", false, "alpha"],
   ]);
   expect(statSync(auditPath).mode & 0o777).toBe(0o600);
+
+  // A name that is not a pinned peer's is dropped, not recorded.
+  const other = await open(withActions.port, "mallory");
+  const done = nextNotice(other);
+  other.send(JSON.stringify({ type: "rotate", to: "landscape" }));
+  await done;
+  other.close();
+  const last = readFileSync(auditPath, "utf8").trim().split("\n").pop() ?? "";
+  expect(JSON.parse(last)).toMatchObject({ action: "rotate" });
+  expect(JSON.parse(last).by).toBeUndefined();
 });
 
 test("a rig without device actions refuses them with a notice", async () => {

@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { doctorCommand } from "./commands/doctor.ts";
 import { checkRig, deployCommand, isPinned, openCommand, pinCommand } from "./commands/link.ts";
 import { rigSetupCommand } from "./commands/rig.ts";
+import { scanCommand } from "./commands/scan.ts";
 import { interactive } from "./theme.ts";
 import { type CommandName, showHome } from "./ui/home.tsx";
 import { printError, printHelp } from "./ui/print.tsx";
@@ -12,6 +13,13 @@ interface Opts {
   port: number;
   /** Opt-in: reach the rig over the local network (Wi-Fi, Ethernet), not only the cable. */
   lan: boolean;
+  /** This Mac's name to the rig, for a second Mac pinned to the same one. */
+  as?: string;
+  /** How many Macs the rig serves; default 2 (LSIM_MAX_PRIMARIES overrides). */
+  maxPrimaries?: number;
+  /** scan: write the rig into ~/.ssh/config, as this account on the rig. */
+  write: boolean;
+  user?: string;
 }
 
 function run(command: CommandName, o: Opts): Promise<number> {
@@ -21,9 +29,11 @@ function run(command: CommandName, o: Opts): Promise<number> {
     case "rig setup":
       return rigSetupCommand(o.rig);
     case "pin":
-      return pinCommand(o.rig, o.lan);
+      return pinCommand(o.rig, o.lan, o.as, o.maxPrimaries);
     case "rig deploy":
-      return deployCommand(o.rig, o.source, o.lan);
+      return deployCommand(o.rig, o.source, o.lan, o.maxPrimaries);
+    case "scan":
+      return scanCommand(o.rig, o.write, o.user);
     case "open":
       return openCommand(o.rig, o.port);
   }
@@ -40,7 +50,7 @@ async function guarded(command: CommandName, o: Opts): Promise<number> {
 }
 
 const isCommand = (s: string): s is CommandName =>
-  ["open", "doctor", "rig setup", "pin", "rig deploy"].includes(s);
+  ["open", "doctor", "rig setup", "scan", "pin", "rig deploy"].includes(s);
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -50,6 +60,10 @@ async function main(argv: string[]): Promise<number> {
       source: { type: "string", default: "test-pattern" },
       port: { type: "string", default: "7410" },
       lan: { type: "boolean", default: false },
+      as: { type: "string" },
+      "max-primaries": { type: "string" },
+      write: { type: "boolean", default: false },
+      user: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
     allowPositionals: true,
@@ -59,6 +73,10 @@ async function main(argv: string[]): Promise<number> {
     source: values.source,
     port: Number(values.port),
     lan: values.lan,
+    write: values.write,
+    ...(values.user ? { user: values.user } : {}),
+    ...(values.as ? { as: values.as } : {}),
+    ...(values["max-primaries"] ? { maxPrimaries: Number(values["max-primaries"]) } : {}),
   };
   const command = positionals.join(" ");
 

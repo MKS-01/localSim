@@ -21,6 +21,14 @@ This session runs on the **primary**. A command run here did not run on the rig.
   spikes (60–300 ms every other packet, measured) come from AWDL (AirDrop, Sidecar)
   hopping the radio; Ethernet avoids it. lsimd refuses a non-bridge address without
   `--lan`, and logs no network IPs.
+- Two Macs on one rig (default limit 2; `--max-primaries`): the second Mac runs
+  `lsim scan --write` to find the rig over Bonjour and add it to its ssh config (callsigns
+  only on screen, never an address), gets its SSH key onto the rig with
+  `scripts/rig-bootstrap.sh rig "<key>"`, then `lsim pin --lan --as <its own name>`. The first
+  Mac must have run `lsim pin --lan` and `lsim rig deploy --lan` so `lsimd` listens on the
+  network and announces itself. A name another Mac holds is refused; the rig's certificate
+  only gains addresses, and a pin that changes it says to re-pin the others. The Mac on the
+  cable drives a shared device; the rest watch.
 - SSH is for provisioning and deploys only. Runtime traffic goes through `lsimd`'s
   mutual TLS, never over SSH tunnels.
 

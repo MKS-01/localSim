@@ -19,6 +19,7 @@ import { Spinner } from "./screens/art.tsx";
 import { DevicesScreen, openDevice } from "./screens/devices.tsx";
 import { RigsScreen } from "./screens/rigs.tsx";
 import { type Page, type PanelTab, useViewer } from "./store.ts";
+import { setSender } from "./stream/control.ts";
 import type {
   InputMessage,
   ResyncRequest,
@@ -72,6 +73,8 @@ function reloadStream() {
 }
 
 function send(message: InputMessage["message"]) {
+  // The rig refuses input from a Mac that is only watching; not sending it says so sooner.
+  if (message.type !== "select" && !useViewer.getState().driving) return;
   worker?.postMessage({ type: "input", message } satisfies InputMessage);
 }
 
@@ -113,7 +116,11 @@ function Screen() {
       if (m.type === "stats") setStats(m);
       else if (m.type === "logs") useViewer.getState().addLogs(m.lines);
       else if (m.type === "notice") notify(m.level, m.text);
-      else if (m.type === "device") useViewer.getState().setShown(m.avd);
+      else if (m.type === "device") {
+        // The rig follows with `drive` if this Mac is only watching the new device.
+        useViewer.getState().setShown(m.avd);
+        useViewer.getState().setDriving(true);
+      } else if (m.type === "drive") useViewer.getState().setDriving(m.allowed);
       else if (m.type === "resynced")
         useViewer.getState().clearLogs(); // the rig resends them
       else if (m.type === "shot") {
@@ -122,6 +129,7 @@ function Screen() {
       }
     };
     screenEl = el;
+    setSender(send);
     const offscreen = el.transferControlToOffscreen();
     const msg: StartMessage = {
       type: "start",
@@ -539,6 +547,7 @@ function DeviceStage() {
   const live = status === "streaming";
   const landscape = width > height;
   const recorder = useRecorder();
+  const driving = useViewer((s) => s.driving);
   const [urlOpen, setUrlOpen] = useState(false);
   return (
     <main className={styles.stage}>
@@ -551,6 +560,14 @@ function DeviceStage() {
           <BackIcon /> Devices
         </button>
         <DeviceSwitcher />
+        {!driving && (
+          <span
+            className={styles.tagPlain}
+            title="A Mac on the cable is driving this device; you can watch"
+          >
+            VIEW ONLY
+          </span>
+        )}
         {device && (
           <>
             <span className={styles.tagAndroid}>ANDROID</span>
@@ -954,7 +971,6 @@ export function App() {
         const st = useViewer.getState();
         st.setDevices(l.devices);
         st.setDevicesError(null);
-        st.setShown(l.active);
       })
       .catch((e: Error) => {
         const st = useViewer.getState();

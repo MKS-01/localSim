@@ -6,7 +6,12 @@ import { join } from "node:path";
 import { readHostMemory } from "@localsim/devices/host";
 import { DeviceList, Hello } from "@localsim/protocol";
 import { sshShell } from "@localsim/provision";
-import { fingerprint, identityScript, mtlsClientOptions } from "@localsim/security";
+import {
+  DEFAULT_MAX_PRIMARIES,
+  fingerprint,
+  identityScript,
+  mtlsClientOptions,
+} from "@localsim/security";
 import { createProxy } from "../proxy/server.ts";
 import { interactive } from "../theme.ts";
 import type { RigLink } from "../ui/home.tsx";
@@ -24,6 +29,31 @@ const PORT = 7412;
 const AS_LSIM = "sudo -n -u _lsim";
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+const CALLSIGN = /^[a-z][a-z0-9-]{0,31}$/;
+
+/**
+ * This Mac's name to the rig. Two Macs pinned to one rig each need their own, since the rig
+ * keeps one certificate per name; the default keeps a single-Mac setup as it was.
+ */
+export function thisMac(home = LOCAL_HOME): string {
+  const file = join(home, "callsign");
+  return existsSync(file) ? readFileSync(file, "utf8").trim() || "primary" : "primary";
+}
+
+/** How many Macs one rig serves: the flag, else LSIM_MAX_PRIMARIES, else the default of two. */
+export function maxPrimaries(flag?: number, env = process.env.LSIM_MAX_PRIMARIES): number {
+  const n = flag ?? (env ? Number(env) : DEFAULT_MAX_PRIMARIES);
+  if (!Number.isInteger(n) || n < 1 || n > 8) {
+    throw new Error("--max-primaries takes a whole number from 1 to 8");
+  }
+  return n;
+}
+
+/** The rig's addresses its certificate already names, then any new ones: never fewer. */
+export function mergeAddresses(named: string, wanted: readonly string[]): string[] {
+  const prior = named.split(",").flatMap((p) => (p.startsWith("IP:") ? [p.slice(3)] : []));
+  return [...new Set([...prior.filter((ip) => IPV4.test(ip)), ...wanted])];
+}
 
 /**
  * The rig's IPv4 address, from HostName in the user's ssh config, so nothing here
@@ -82,35 +112,80 @@ async function must(rig: string, command: string): Promise<string> {
  * only certificates cross, over the SSH session the user already trusts. Real
  * numeric-comparison pairing replaces this in M1.
  */
-export async function pinCommand(rig: string, lan = false): Promise<number> {
+export async function pinCommand(
+  rig: string,
+  lan = false,
+  as?: string,
+  max?: number,
+): Promise<number> {
+  const name = as ?? thisMac();
+  const limit = maxPrimaries(max);
+  if (!CALLSIGN.test(name)) {
+    throw new Error(
+      "--as takes a callsign: lowercase letters, digits and dashes, e.g. primary-bravo",
+    );
+  }
   let ip = "";
   let ips: string[] = [];
   let primaryCert = "";
   let rigCert = "";
+  let rigCertBefore = "";
   return runTasks(
-    { command: "pin", right: `${rig} · M0 pairing stand-in` },
+    { command: "pin", right: `${rig} · as ${name} · M0 pairing stand-in` },
     [
       {
         title: lan ? "Find the rig's cable and network addresses" : "Find the rig's address",
         run: async () => {
           ip = await rigAddress(rig);
-          // The cert must name every address the primary may dial: with --lan, all of them.
+          // The cert must name every address a primary may dial: with --lan, all of them.
           ips = lan ? [...new Set([ip, ...(await rigAddresses(rig))])] : [ip];
+          // Never fewer than before: another Mac pinned over the network needs the names it has.
+          const named = await must(
+            rig,
+            `${AS_LSIM} sh -c 'cat ${RIG_HOME}/identity.san 2>/dev/null || true'`,
+          );
+          ips = mergeAddresses(named, ips);
           return lan ? `${ips.length} addresses, via ${linkVia(ip)}` : `via ${linkVia(ip)}`;
         },
       },
       {
         title: "This Mac's identity",
         run: async () => {
-          const local = Bun.spawnSync(["sh", "-c", identityScript(LOCAL_HOME, "primary")]);
+          const local = Bun.spawnSync(["sh", "-c", identityScript(LOCAL_HOME, name)]);
           if (local.exitCode !== 0) throw new Error(local.stderr.toString());
           primaryCert = readFileSync(join(LOCAL_HOME, "identity.crt"), "utf8");
-          return "key in ~/.lsim";
+          // Checked before anything on the rig changes.
+          // One certificate per name: another Mac pinned as this name must not be overwritten.
+          const held = await must(
+            rig,
+            `${AS_LSIM} sh -c 'cat ${RIG_HOME}/peers/${name}.crt 2>/dev/null || true'`,
+          );
+          if (held.trim() && held.trim() !== primaryCert.trim()) {
+            throw new Error(
+              `Another Mac is already pinned to ${rig} as ${name}. Name this one: lsim pin --as <callsign>`,
+            );
+          }
+          // A new name past the limit is refused before the rig changes.
+          const pinned = (
+            await must(rig, `${AS_LSIM} sh -c 'ls ${RIG_HOME}/peers 2>/dev/null || true'`)
+          )
+            .split("\n")
+            .filter((f) => f.endsWith(".crt"));
+          if (!pinned.includes(`${name}.crt`) && pinned.length >= limit) {
+            throw new Error(
+              `${rig} already serves ${pinned.length} Mac${pinned.length === 1 ? "" : "s"}, the most it is set to. Raise it with lsim pin --max-primaries <n> and lsim rig deploy --max-primaries <n>.`,
+            );
+          }
+          return `key in ~/.lsim, as ${name}`;
         },
       },
       {
         title: "The rig's identity, as _lsim",
         run: async () => {
+          rigCertBefore = await must(
+            rig,
+            `${AS_LSIM} sh -c 'cat ${RIG_HOME}/identity.crt 2>/dev/null || true'`,
+          );
           await must(rig, `${AS_LSIM} sh -c ${shellQuote(identityScript(RIG_HOME, rig, ips))}`);
           rigCert = await must(rig, `${AS_LSIM} cat ${RIG_HOME}/identity.crt`);
           return "key in _lsim's home";
@@ -121,8 +196,10 @@ export async function pinCommand(rig: string, lan = false): Promise<number> {
         run: async () => {
           await must(
             rig,
-            `printf '%s' ${shellQuote(primaryCert)} | ${AS_LSIM} sh -c 'umask 077; cat > ${RIG_HOME}/peers/primary.crt'`,
+            `printf '%s' ${shellQuote(primaryCert)} | ${AS_LSIM} sh -c 'umask 077; cat > ${RIG_HOME}/peers/${name}.crt'`,
           );
+          mkdirSync(LOCAL_HOME, { recursive: true, mode: 0o700 });
+          writeFileSync(join(LOCAL_HOME, "callsign"), `${name}\n`);
           mkdirSync(join(LOCAL_HOME, "rigs"), { recursive: true, mode: 0o700 });
           const rigCertPath = join(LOCAL_HOME, "rigs", `${rig}.crt`);
           writeFileSync(rigCertPath, rigCert);
@@ -136,14 +213,24 @@ export async function pinCommand(rig: string, lan = false): Promise<number> {
       title: `Pinned ${rig} and this Mac to each other`,
       lines: [
         `${rig.padEnd(10)} ${await fingerprint(rigCert)}`,
-        `${"primary".padEnd(10)} ${await fingerprint(primaryCert)}`,
+        `${name.padEnd(10)} ${await fingerprint(primaryCert)}`,
+        // A new address changes the rig's certificate, and a Mac pinned to the old one stops matching.
+        ...(rigCertBefore.trim() && rigCertBefore.trim() !== rigCert.trim()
+          ? [`The rig's certificate changed: run lsim pin on each other Mac pinned to ${rig}.`]
+          : []),
       ],
     }),
   );
 }
 
 /** lsim rig deploy: copy the tracked source to the rig and (re)start lsimd as _lsim. */
-export async function deployCommand(rig: string, source: string, lan = false): Promise<number> {
+export async function deployCommand(
+  rig: string,
+  source: string,
+  lan = false,
+  max?: number,
+): Promise<number> {
+  const limit = maxPrimaries(max);
   let ip = "";
   let via: Via = "cable";
   return runTasks(
@@ -210,14 +297,17 @@ export async function deployCommand(rig: string, source: string, lan = false): P
       },
       {
         title: lan
-          ? "Start lsimd as _lsim, on the local network (--lan)"
+          ? "Start lsimd as _lsim, on the cable and the local network (--lan)"
           : "Start lsimd as _lsim, on the cable only",
         run: async () => {
+          // With --lan, every address the rig's certificate names, so a Mac on the cable and
+          // one on the network both reach it. Without it, only the address dialled now.
+          const binds = lan ? [...new Set([ip, ...(await rigAddresses(rig))])] : [ip];
           const start =
             // The whole subshell is redirected: any fd left on the SSH channel keeps ssh waiting.
             `cd /tmp && ${AS_LSIM} /bin/sh -c "(cd ${RIG_CODE} && trap '' HUP && ` +
             `HOME=/var/lsim PATH=/opt/homebrew/bin:/usr/bin:/bin exec /opt/homebrew/bin/bun apps/daemon/src/index.ts ` +
-            `--bind ${ip}${lan ? " --lan" : ""} --port ${PORT} --home ${RIG_HOME} --rig ${rig} --source ${source}) ` +
+            `${binds.map((b) => `--bind ${b}`).join(" ")}${lan ? " --lan" : ""} --max-primaries ${limit} --port ${PORT} --home ${RIG_HOME} --rig ${rig} --source ${source}) ` +
             `</dev/null >/var/lsim/lsimd.log 2>&1 &"`;
           await must(rig, start);
           await Bun.sleep(1500);
@@ -249,6 +339,7 @@ export async function openCommand(rig: string, port: number): Promise<number> {
     assets: await buildViewer(),
     via,
     host: localHost,
+    as: thisMac(),
   });
   const viewerUrl = `http://127.0.0.1:${proxy.server.port}`;
   const openBrowser = () => {

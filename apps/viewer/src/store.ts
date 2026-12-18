@@ -24,6 +24,9 @@ interface ViewerState {
   setPosture(avd: string, posture: Posture): void;
   setDevices(devices: Device[] | null): void;
   setShown(avd: string | null): void;
+  /** False while a Mac on the cable drives the shown device: this one watches. */
+  driving: boolean;
+  setDriving(driving: boolean): void;
   setView(view: DevicesView): void;
   tab: PanelTab;
   logs: LogLine[];
@@ -55,6 +58,8 @@ export const useViewer = create<ViewerState>((set) => ({
   setDevices: (devices) => set({ devices }),
   // A device that goes away takes its logs with it.
   setShown: (shown) => set((s) => (s.shown === shown ? {} : { shown, logs: [] })),
+  driving: true,
+  setDriving: (driving) => set({ driving }),
   setView: (view) => set({ view }),
   tab: "logs",
   logs: [],

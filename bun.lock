@@ -17,6 +17,7 @@
       "name": "@localsim/cli",
       "dependencies": {
         "@localsim/devices": "workspace:*",
+        "@localsim/link": "workspace:*",
         "@localsim/protocol": "workspace:*",
         "@localsim/provision": "workspace:*",
         "@localsim/security": "workspace:*",
@@ -32,6 +33,7 @@
       "name": "@localsim/daemon",
       "dependencies": {
         "@localsim/devices": "workspace:*",
+        "@localsim/link": "workspace:*",
         "@localsim/protocol": "workspace:*",
         "@localsim/security": "workspace:*",
         "@localsim/stream": "workspace:*",

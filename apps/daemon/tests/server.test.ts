@@ -55,6 +55,58 @@ describe("bind", () => {
   });
 });
 
+describe("several addresses", () => {
+  test("a Mac on each address is served, and an unpinned one is refused on both", async () => {
+    // Loopback v4 and v6 stand in for the cable and the network.
+    const rigTwo = ids.make("rig-bravo");
+    const two = createDaemon({
+      bind: ["127.0.0.1", "::1"],
+      port: 0,
+      identity: rigTwo,
+      pinnedPeers: [alpha.cert],
+      rig: "rig-alpha",
+      version: "0.0.0",
+    });
+    try {
+      expect(two.ports).toHaveLength(2);
+      const [v4, v6] = two.ports;
+      const bravo = ids.make("bravo");
+      // Bun's fetch cannot match an IPv6 name in a certificate, so that one skips the name
+      // check; the pinned certificate and the client certificate still decide who gets in.
+      const noName = { checkServerIdentity: () => undefined };
+      for (const [url, extra] of [
+        [`https://127.0.0.1:${v4}`, {}],
+        [`https://[::1]:${v6}`, noName],
+      ] as const) {
+        const hello = await fetch(`${url}/v1/hello`, {
+          tls: { ...mtlsClientOptions(alpha, rigTwo.cert), ...extra },
+        });
+        expect(hello.ok).toBe(true);
+        const refused = await fetch(`${url}/v1/hello`, {
+          tls: { ...mtlsClientOptions(bravo, rigTwo.cert), ...extra },
+        }).catch(() => null);
+        expect(refused).toBeNull();
+      }
+    } finally {
+      two.stop(true);
+    }
+  });
+
+  test("one address that is not this Mac's stops the daemon before it listens", () => {
+    const attempt = () =>
+      createDaemon({
+        bind: ["127.0.0.1", "203.0.113.9"],
+        lan: true,
+        port: 0,
+        identity: rig,
+        pinnedPeers: [alpha.cert],
+        rig: "rig-alpha",
+        version: "0.0.0",
+      });
+    expect(attempt).toThrow(/not an address/);
+  });
+});
+
 describe("lsimd", () => {
   test("says hello to the pinned primary", async () => {
     const res = await fetch(`${base}/v1/hello`, { tls: tls() });

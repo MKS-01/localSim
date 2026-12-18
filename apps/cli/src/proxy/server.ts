@@ -20,6 +20,8 @@ export interface ProxyOptions {
   via?: string;
   /** This Mac's CPU and memory, for the Rigs page. */
   host?: () => Promise<unknown>;
+  /** This Mac's callsign, sent to the rig so its audit log can say which Mac acted. */
+  as?: string;
 }
 
 const COOKIE = "lsim_session";
@@ -127,7 +129,7 @@ export function createProxy(opts: ProxyOptions) {
     websocket: {
       maxPayloadLength: LIMITS.controlMessageBytes,
       open(ws) {
-        const up = new WebSocket(wsUrl, { tls: opts.rig.tls });
+        const up = new WebSocket(wsUrl, { tls: opts.rig.tls, headers: fromHeader() });
         up.binaryType = "arraybuffer";
         ws.data.upstream = up;
         up.onopen = () => {
@@ -160,6 +162,10 @@ export function createProxy(opts: ProxyOptions) {
   hosts = new Set(base);
   origins = new Set(base.map((h) => `http://${h}`));
 
+  function fromHeader(): Record<string, string> {
+    return opts.as ? { "x-lsim-from": opts.as } : {};
+  }
+
   async function asset(path: string, port: number): Promise<Response> {
     const res = await opts.assets(path);
     return res ? withPageHeaders(res, port) : deny(404, "not found");
@@ -180,7 +186,10 @@ export function createProxy(opts: ProxyOptions) {
       const res = await fetch(target, {
         method: req.method,
         ...(body ? { body } : {}),
-        headers: { "content-type": req.headers.get("content-type") ?? "application/json" },
+        headers: {
+          "content-type": req.headers.get("content-type") ?? "application/json",
+          ...fromHeader(),
+        },
         tls: opts.rig.tls,
       });
       return new Response(res.body, {
@@ -204,6 +213,7 @@ export function createProxy(opts: ProxyOptions) {
         headers: {
           "content-type": "application/vnd.android.package-archive",
           "content-length": String(length),
+          ...fromHeader(),
         },
         tls: opts.rig.tls,
       });

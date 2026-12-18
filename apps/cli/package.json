@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@localsim/devices": "workspace:*",
+    "@localsim/link": "workspace:*",
     "@localsim/protocol": "workspace:*",
     "@localsim/provision": "workspace:*",
     "@localsim/security": "workspace:*",

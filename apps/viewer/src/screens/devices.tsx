@@ -2,6 +2,7 @@ import type { Device } from "@localsim/protocol";
 import { useEffect, useRef, useState } from "react";
 import { type DeviceAction, deviceAction, installBuild, MAX_BUILD_BYTES } from "../api.ts";
 import { useViewer } from "../store.ts";
+import { sendControl } from "../stream/control.ts";
 import { EmptyDeviceArt, LinkArt, Spinner } from "./art.tsx";
 import { RigOffline } from "./offline.tsx";
 import s from "./screens.module.css";
@@ -18,10 +19,18 @@ const STATE: Record<Device["state"], { glyph: string; label: string; tone: strin
 const notify = (ok: boolean, text: string) =>
   useViewer.getState().setNotice(ok ? "info" : "error", text);
 
-/** Shows a running device on the stream, then opens its screen. */
+/**
+ * Shows a running device on this Mac's own stream, then opens its screen. The rig says
+ * so with a notice if it can't; the page shows it at once and is put back if so.
+ */
 export async function openDevice(avd: string) {
-  const r = await deviceAction(avd, "select");
-  if (!r.ok) return notify(false, r.text);
+  if (sendControl({ type: "select", avd })) {
+    useViewer.getState().setShown(avd);
+  } else {
+    // The stream has not started yet: the older way, which shows it on every viewer.
+    const r = await deviceAction(avd, "select");
+    if (!r.ok) return notify(false, r.text);
+  }
   useViewer.getState().setView("device");
 }
 

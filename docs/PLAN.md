@@ -3,6 +3,51 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-18 · Two Macs on one rig, one on the cable and one on the network
+
+### Decided
+
+- **One listener per address, not a wildcard.** With `--lan`, `lsimd` binds the bridge
+  address and each network address the rig's certificate names (at most 4), as separate
+  servers with the same TLS, routes and viewers. Rejected: `0.0.0.0`, which would also listen
+  where the user never opted in.
+- **One certificate per primary, named by callsign** (`peers/<name>.crt`, `lsim pin --as`,
+  default `primary` so a single-Mac rig is unchanged). `lsim pin` refuses to overwrite a name
+  another Mac holds, and checks that before changing anything on the rig.
+- **The rig's certificate only gains addresses.** Pinning merges what it names already with
+  what is wanted. Otherwise a Mac pinned without `--lan` would shrink the certificate and
+  break the Mac pinned with it. When a pin does change it, `lsim pin` says to re-pin the others.
+- **The audit log says which Mac acted** (`by`, additive), from an `x-lsim-from` header the
+  proxy sends. It is a label from a peer that passed mutual TLS, not proof: every pinned
+  peer already has the same scope. Rejected: reading the peer certificate in `lsimd`,
+  which Bun's server does not expose.
+
+- **Each Mac picks its own device.** A device has one session and one encoder however many
+  viewers watch it, closed when the last leaves; a new viewer starts on the device shown
+  last. The older HTTP `select` still shows a device on every viewer. Rejected: one stream
+  per viewer of the same device, which would encode it twice for nothing.
+- **The Mac on the cable drives a shared device; the others watch.** "For now", as the user
+  put it: no Mac on the cable means everyone may drive. It covers touch, keys and device
+  actions; boot, stop and install stay open to every pinned Mac. `lsimd` enforces it (the
+  viewer only hides what would be refused). Rejected for now: a setting for who drives.
+- **One rig and two Macs by default, one constant to change.** `DEFAULT_MAX_PRIMARIES = 2`,
+  overridable with `--max-primaries` on `lsim pin`, `lsim rig deploy` and `lsimd`, or
+  `LSIM_MAX_PRIMARIES`. `lsim pin` refuses a third Mac before changing the rig; `lsimd`
+  refuses to start with more certificates than that.
+- **`lsim scan` finds the rig over Bonjour** (`_lsim._tcp`, TXT `rig` and `v=1`), announced
+  only with `--lan`. Everything it hears is untrusted: callsign, port and address are
+  validated, `dns-sd` gets arguments and never a shell, and the output shows callsigns, not
+  hostnames or addresses. It only finds where to look: the pinned keys decide who gets in.
+  `--write` appends the `Host` entry to `~/.ssh/config`; it never edits an existing one.
+  Rejected: scanning the subnet for open ports, which is noisier and finds nothing Bonjour
+  would not.
+
+### Not yet
+
+- Measured behaviour with two real Macs: latency on the Wi-Fi Mac, and what two encoders
+  cost the rig's CPU.
+- A per-device setting for who drives, instead of the cable rule.
+
 ## 2026-12-18 · Rig activity center and device capacity
 
 Canvas (page, the sum, data sources, terminal view): https://claude.ai/artifact/MAGDXY6PqnCQJUcVS9ofso

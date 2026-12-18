@@ -1,6 +1,12 @@
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 /**
+ * How many primary Macs one rig serves: one rig and two Macs, three machines in all. A
+ * starting point, not a design limit; `lsim pin` and `lsimd` both take `--max-primaries`.
+ */
+export const DEFAULT_MAX_PRIMARIES = 2;
+
+/**
  * Shell script that creates a P-256 identity (key + self-signed cert, 10 years) in `dir`
  * if none exists. Run where the key must live (the rig as _lsim, or the primary), so the
  * private key never crosses the link. openssl does the crypto; nothing home-made.

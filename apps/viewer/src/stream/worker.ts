@@ -164,6 +164,10 @@ const SILENT_MS = 5000;
 
 // The open socket, for input. Input is never queued: a tap sent late is worse than lost.
 let socket: WebSocket | null = null;
+// The device this Mac chose. The rig keeps a choice per connection, so a new connection
+// starts on the rig's last one and is moved back to this.
+let wantAvd: string | null = null;
+let reselect: string | null = null;
 
 function connect(url: string): void {
   // Status stays "lost" across retries, so the empty state does not flicker every second.
@@ -187,6 +191,7 @@ function connect(url: string): void {
     ws.send(JSON.stringify({ type: "ping", id }));
   };
   ws.onopen = () => {
+    reselect = wantAvd;
     needKey = true;
     lastHeard = performance.now();
     ping();
@@ -212,7 +217,15 @@ function connect(url: string): void {
         scope.postMessage({ type: "logs", lines: m.value.lines });
       } else if (m.value.type === "notice") {
         scope.postMessage({ type: "notice", level: m.value.level, text: m.value.text });
+      } else if (m.value.type === "drive") {
+        scope.postMessage({ type: "drive", allowed: m.value.allowed });
       } else if (m.value.type === "device") {
+        if (reselect !== null) {
+          // A new connection: the rig started it on its own pick; move it back to ours.
+          const want = reselect;
+          reselect = null;
+          if (m.value.avd !== want) ws.send(JSON.stringify({ type: "select", avd: want }));
+        } else wantAvd = m.value.avd;
         // Sent on every connect too; frames queued before it belong to the old stream.
         streamGen++;
         needKey = true;
@@ -280,6 +293,7 @@ setInterval(() => {
 
 scope.onmessage = (e) => {
   if (e.data.type === "input") {
+    if (e.data.message.type === "select") wantAvd = e.data.message.avd;
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(e.data.message));
     return;
   }

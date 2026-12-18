@@ -21,7 +21,7 @@ export interface InputMessage {
   type: "input";
   message: Extract<
     ControlMessage,
-    { type: "touch" | "key" | "rotate" | "posture" | "openUrl" | "app" }
+    { type: "touch" | "key" | "rotate" | "posture" | "openUrl" | "app" | "select" }
   >;
 }
 
@@ -59,8 +59,20 @@ export interface DeviceMessage {
   avd: string | null;
 }
 
+/** Worker -> page: whether this Mac may drive the device it shows (a cable Mac drives first). */
+export interface DriveMessage {
+  type: "drive";
+  allowed: boolean;
+}
+
 export type WorkerOut =
-  StatsMessage | LogsMessage | ShotMessage | NoticeMessage | DeviceMessage | ResyncedMessage;
+  | StatsMessage
+  | LogsMessage
+  | ShotMessage
+  | NoticeMessage
+  | DeviceMessage
+  | DriveMessage
+  | ResyncedMessage;
 
 export interface StatsMessage {
   type: "stats";

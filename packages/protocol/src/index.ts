@@ -81,6 +81,8 @@ export const AuditRecord = z.strictObject({
   action: z.string().max(32),
   target: z.string().max(200),
   ok: z.boolean(),
+  /** Which pinned primary asked, by callsign; absent for older entries. */
+  by: z.string().max(32).optional(),
 });
 export type AuditRecord = z.infer<typeof AuditRecord>;
 
@@ -280,6 +282,20 @@ const ActiveDevice = z.strictObject({
   avd: AvdName.nullable(),
 });
 
+/** Show this device on this connection (null: none). Each viewer chooses for itself. */
+const SelectDevice = z.strictObject({
+  type: z.literal("select"),
+  avd: AvdName.nullable(),
+});
+/**
+ * Whether this connection may drive the device it shows, rig -> primary. A Mac on the cable
+ * drives a device before a Mac on the network does; the others watch. Sent when it changes.
+ */
+const Drive = z.strictObject({
+  type: z.literal("drive"),
+  allowed: z.boolean(),
+});
+
 /** JSON messages on the /v1/stream WebSocket. Video frames travel as binary messages. */
 export const ControlMessage = z.discriminatedUnion("type", [
   Ping,
@@ -293,6 +309,8 @@ export const ControlMessage = z.discriminatedUnion("type", [
   AppAction,
   Notice,
   ActiveDevice,
+  SelectDevice,
+  Drive,
 ]);
 export type ControlMessage = z.infer<typeof ControlMessage>;
 
