@@ -34,8 +34,8 @@ test("scanning believes only what lsimd would advertise", () => {
   const addresses = `Timestamp  A/R  Flags  IF  Hostname  Address  TTL
 22:21:40.190  Add  40000003  24  h.local.  0.0.0.0  1   No Such Record
 22:21:40.190  Add  40000003   1  h.local.  127.0.0.1  4500
-22:21:40.190  Add  40000003  23  h.local.  169.254.182.225  4500
-22:21:40.190  Add  40000003  15  h.local.  192.168.31.219  4500
+22:21:40.190  Add  40000003  23  h.local.  169.254.3.4  4500
+22:21:40.190  Add  40000003  15  h.local.  192.168.1.20  4500
 22:21:40.190  Add  40000003  15  h.local.  999.1.1.1  4500`;
-  expect(parseAddresses(addresses)).toEqual(["192.168.31.219"]);
+  expect(parseAddresses(addresses)).toEqual(["192.168.1.20"]);
 });
