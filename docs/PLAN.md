@@ -3,6 +3,15 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-19 · Thunderbolt 4 or newer only, and iOS checked by hand
+
+- **localSim supports Thunderbolt 4 and newer only, for now** (the user's call). Ethernet is no
+  longer offered as a fallback, which supersedes the recommendation in the entries below. Wi-Fi
+  stays in the README only as an experiment. `--lan` is unchanged in the code, so either can
+  come back without a rewrite; nothing checks the Thunderbolt version.
+- **iOS simulators verified by the user** in the browser, so the README no longer calls them
+  early. Still not measured: glass-to-glass latency.
+
 ## 2026-12-18 · Wi-Fi tried from a second Mac: too slow and laggy
 
 - **The user connected a second Mac over Wi-Fi and found it too slow and laggy to work with.**

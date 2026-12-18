@@ -20,14 +20,14 @@
   <a href="#get-started">Get started</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#the-dashboard">Dashboard</a> ·
-  <a href="#two-macs-one-rig">Two Macs</a> ·
+  <a href="#a-second-mac-over-wi-fi-experiment">Wi-Fi experiment</a> ·
   <a href="#security">Security</a> ·
   <a href="docs/PLAN.md">Plan</a> ·
   <a href="docs/PROTOCOL.md">Protocol</a>
 </p>
 
 <p align="center">
-  <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The Thunderbolt Mac and the network Mac each run a browser tab and an lsim proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches lsimd on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi or Ethernet, found with lsim scan. lsimd runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators, a real phone on USB and iOS simulators, shows activity from macmon, and guards memory.">
+  <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The Thunderbolt Mac and the Wi-Fi Mac each run a browser tab and an lsim proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches lsimd on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi as an experiment, found with lsim scan. lsimd runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators, a real phone on USB and iOS simulators, shows activity from macmon, and guards memory.">
 </p>
 
 ```bash
@@ -46,18 +46,16 @@ as if the device were local, and your own machine stays quiet.
 
 - **Android emulators and real phones.** A phone plugged into the rig's USB shows up as a
   device, like an emulator.
-- **iOS simulators**, if the rig has Xcode. *Early: not yet used day to day.*
+- **iOS simulators**, if the rig has Xcode.
 - **No framework assumptions.** The rig runs devices and shell commands, so React Native,
   Flutter, Kotlin and Swift all look the same to it.
-- **Thunderbolt 4 by default** (about 1 ms). Ethernet works too. Wi-Fi is an
-  experiment: it connects, but it is slow and laggy.
-- **Two Macs on one rig**, each on its own device.
+- **Thunderbolt 4 or newer** between the two Macs, about 1 ms away.
 - **A rig that protects itself.** The Rigs page shows CPU, GPU, RAM and power, and the rig
   asks before booting past what its memory holds, then refuses.
 
 ## Get started
 
-You need two Apple silicon Macs, joined by Thunderbolt 4 or the same network, and
+You need two Apple silicon Macs, joined by Thunderbolt 4 or newer, and
 [Bun](https://bun.sh) on yours.
 
 ```bash
@@ -88,9 +86,8 @@ For iOS, also install Xcode on the rig and open it once. Real iPhones are not su
 | --- | --- |
 | `lsim doctor` | Check the rig and change nothing |
 | `lsim rig setup` | Install Homebrew, Bun, JDK, macmon, the Android SDK, scrcpy-server and the `_lsim` user |
-| `lsim scan [--write]` | Find the rig on your network; with `--write`, add it to `~/.ssh/config` |
-| `lsim pin [--lan] [--as <name>]` | Swap certificates with the rig. `--lan` adds its network addresses; `--as` names a second Mac |
-| `lsim rig deploy [--source emulator] [--lan]` | Copy the code to the rig and restart `lsimd` as `_lsim` |
+| `lsim pin` | Swap certificates with the rig |
+| `lsim rig deploy [--source emulator]` | Copy the code to the rig and restart `lsimd` as `_lsim` |
 | `lsim open` | Start the local proxy and open the dashboard in Chrome |
 
 In a terminal these show a live panel; piped or in CI they print plain text.
@@ -105,33 +102,23 @@ actions (launch, force stop, clear data, uninstall). Drop an `.apk`, or a zipped
 **Rigs** shows live load and how many devices the rig can hold (a simulator takes about 10 GB), plus the rig's link, key
 fingerprint, paired Macs and recent audit log.
 
-## Without Thunderbolt 4
+## A second Mac over Wi-Fi (experiment)
 
 > [!WARNING]
-> **Wi-Fi mode is only an experiment.** It is too slow and laggy for real work: its delay jumps
-> between 5 and 300 ms, so the picture stutters and taps land late. Use Thunderbolt 4 to work.
+> **Wi-Fi is only an experiment.** It is too slow and laggy for real work: its delay jumps
+> between 5 and 300 ms, so the picture stutters and taps land late.
 
-On the same network the rig works over Ethernet or Wi-Fi with the same mutual TLS. If you can't
-use Thunderbolt 4, prefer Ethernet.
+A rig can serve a second Mac over Wi-Fi, with the same mutual TLS. Each Mac picks its own
+device; on a shared one the Mac on Thunderbolt drives and the other watches, shown as VIEW ONLY.
 
 ```bash
-lsim pin --lan                           # with Thunderbolt still connected
-lsim scan --write                        # or set HostName in ~/.ssh/config yourself
-lsim rig deploy --lan --source emulator
+lsim pin --lan && lsim rig deploy --lan --source emulator    # on your Mac
+lsim scan --write                                            # on the second Mac
+lsim pin --lan --as mac-bravo && lsim open
 ```
 
-The header then shows the link and its round trip, for example `rig-alpha · linked · Wi-Fi · 6 ms`.
-
-## Two Macs, one rig
-
-A rig serves two Macs by default. Each is pinned under its own name and picks its own device.
-On a shared device the Mac on Thunderbolt drives and the other watches, shown as VIEW ONLY.
-*Early: built and tested, not yet tried on two real Macs.*
-
-On the second Mac, install localSim, run `lsim scan --write`, then `lsim pin --lan --as mac-bravo`
-and `lsim open`. If `lsim scan` says SSH isn't set up, run the rig bootstrap once more on the
-rig with that Mac's key. To serve more than two, raise `--max-macs` (or `LSIM_MAX_MACS`) on
-`lsim pin` and `lsim rig deploy`.
+If `lsim scan` says SSH isn't set up, run the rig bootstrap once more on the rig with that Mac's
+key.
 
 ## Security
 
@@ -139,7 +126,7 @@ A shell recipe on the rig is a shell on the rig, so access is tight. Each contro
 that proves the refusal.
 
 - Mutual TLS 1.3 with keys pinned on both Macs; no unauthenticated endpoint.
-- `lsimd` listens on the Thunderbolt address only, plus the rig's network addresses with
+- `lsimd` listens on the Thunderbolt address only, unless you opt in to the Wi-Fi experiment with
   `--lan`; never on every interface.
 - The browser never holds the rig's keys: it talks to a local proxy that checks Host and
   Origin.

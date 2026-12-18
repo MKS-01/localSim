@@ -17,9 +17,9 @@ list's one home; what is still to come is in its "Roadmap" and `docs/PLAN.md`. T
 | Mac     | M5 Pro, 48 GB             | `lsim` CLI, the browser viewer, the user's dev server (Metro etc.) |
 | Rig     | MacBook Pro M1 Pro, 32 GB | `lsimd`, emulators, simulators, builds                             |
 
-- Link: Thunderbolt Bridge (plain IP) by default. Wi-Fi is an experiment only (too laggy to
-  work on); don't tune for it or recommend it. The local network (Wi-Fi, Ethernet) is
-  an opt-in (`--lan` on `lsim pin` and `lsim rig deploy`) on the same code path, so never
+- Link: Thunderbolt 4 or newer only (Thunderbolt Bridge, plain IP). Don't recommend Ethernet, or
+  tune for Wi-Fi: it is an experiment, too laggy to work on. The local network is an opt-in
+  (`--lan` on `lsim pin` and `lsim rig deploy`) on the same code path, so never
   write code that assumes Thunderbolt. `HostName` in `~/.ssh/config` picks the address.
 - One rig serves two Macs by default (`--max-macs`, `LSIM_MAX_MACS`; one constant,
   `DEFAULT_MAX_MACS`). Each is pinned under its own name (`lsim pin --as`, one

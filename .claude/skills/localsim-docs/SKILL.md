@@ -22,7 +22,7 @@ for this repo; use that one's sweep only where this is silent.
 
 A claim about the future (a roadmap, "next", "planned") goes in `docs/PLAN.md` only. The
 README says what works now, and marks anything built but not yet tried on real hardware with
-the word **Early** and what is unchecked, as the two-Mac section does. Drop the word only
+the word **Early** and what is unchecked. Drop the word only
 once the user says they checked it on hardware.
 
 ## README style
