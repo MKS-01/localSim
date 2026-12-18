@@ -21,6 +21,8 @@
   <a href="#what-works-today">What works today</a> ·
   <a href="#security">Security</a> ·
   <a href="#without-thunderbolt-4-opt-in">Without Thunderbolt 4</a> ·
+  <a href="#two-macs-one-rig">Two Macs, one rig</a> ·
+  <a href="#roadmap">Roadmap</a> ·
   <a href="#develop">Develop</a> ·
   <a href="docs/PLAN.md">Plan</a> ·
   <a href="docs/PROTOCOL.md">Protocol</a>
@@ -92,8 +94,9 @@ connected, and what to run next if it is not. `--rig` defaults to `$LSIM_RIG`, t
 | --- | --- |
 | `lsim` | Open a menu of the commands below (arrow keys and Enter), with the rig's connection status on top; piped or in CI it prints the help |
 | `lsim rig setup`, `lsim doctor` | Set up the rig (Homebrew, Bun, JDK, macmon, Android SDK, the pinned scrcpy-server, the `_lsim` user, sleep settings) and check it |
-| `lsim pin [--lan]` | Give each Mac its own identity key and swap certificates; the rig's private key never leaves the rig. `--lan` also names the rig's network addresses |
-| `lsim rig deploy [--source emulator] [--lan]` | Copy the code to the rig and restart `lsimd` as `_lsim`. `--lan` lets it listen on your network instead of Thunderbolt 4 |
+| `lsim scan [--write] [--user <name>]` | Find the rig on your network (Wi-Fi or Ethernet) and, with `--write`, add it to `~/.ssh/config`. Shows callsigns only, never addresses |
+| `lsim pin [--lan] [--as <name>] [--max-primaries <n>]` | Give each Mac its own identity key and swap certificates; the rig's private key never leaves the rig. `--lan` also names the rig's network addresses; `--as` names a second Mac (default `primary`); a rig serves 2 Macs unless `--max-primaries` says more |
+| `lsim rig deploy [--source emulator] [--lan]` | Copy the code to the rig and restart `lsimd` as `_lsim`. `--lan` makes it listen on your network as well as Thunderbolt 4 |
 | `lsim open` | Start the local proxy, open the dashboard in Chrome, and show the rig link, device and viewers live (`o` reopens Chrome, `c` copies a sign-in URL, `q` stops) |
 
 In a terminal these commands show a live panel; piped or in CI they print plain text, so
@@ -122,6 +125,8 @@ On a device's screen:
 - Live screen of the rig's Android emulator, decoded in the browser (H.264, WebCodecs).
   A still screen shows the moment you connect.
 - Taps, swipes and typing on the device; Back, Home and Recents.
+- Real Android phones plugged into the rig's USB appear as devices and are mirrored with
+  scrcpy (early: input is still being checked on hardware).
 - Rotate between portrait and landscape; the picture changes shape to match.
 - Foldables (tagged FOLDABLE): Closed, Half open and Open. The rig confirms the posture
   Android reports; half open marks the hinge on the screen.
@@ -143,14 +148,14 @@ Around it:
 
 - When the rig can't be reached, Devices and Rigs say "No rig connected" with the reason
   and what to try, next to a setup checklist that ticks off what the dashboard can see.
-- The layout follows the plan canvas, and adapts: three columns from 1200 px, two from
-  860 px, one below that.
+- The layout adapts: three columns from 1200 px, two from 860 px, one below that.
 
 ## Security
 
 Each control has a test that proves the refusal.
 
-- `lsimd` listens on the Thunderbolt Bridge address only, never on every interface.
+- `lsimd` listens on the Thunderbolt Bridge address only, never on every interface. With
+  `--lan` it adds the rig's own network addresses, one listener each, still never a wildcard.
 - Every connection is mutual TLS 1.3 with pinned keys; there is no unauthenticated
   endpoint.
 - The browser never holds the rig's keys. It talks to the `lsim` proxy on 127.0.0.1,
@@ -159,31 +164,22 @@ Each control has a test that proves the refusal.
   reachable from the rig itself only.
 - Every message is schema-checked with size limits. Links and package names are
   checked again in `lsimd` before they reach the device.
+- The rig announces itself on the network only with `--lan`, as a callsign and a port. What
+  `lsim scan` hears is checked and used only to find an address; trust comes from the pinned
+  keys, never from an announcement.
 - Device actions go to the rig's audit log (readable by `_lsim` only; no usernames or
   paths). A boot the rig has no memory for is refused by `lsimd` itself and audited.
 - The Activity page names only localSim's own workloads, and a phone's serial number
   never leaves the rig (the page sees `usb-` plus a short hash).
 - scrcpy-server, the helper that mirrors a real phone, is pinned by version and SHA-256.
 
-## Not ready yet
+## Roadmap
 
-| Item | Status |
-| --- | --- |
-| Creating AVDs | By hand on the rig (`avdmanager`), as `_lsim` |
-| Installing an `.aab` | Needs bundletool, M2; `.apk` works today |
-| Pairing by six-digit comparison | M1 (`lsim pin` stands in) |
-| Inspect tab, tunnels | Shown as "not yet" in the dashboard |
-| Builds from `lsim.toml`, the Builds page | M2 |
-| iOS simulator streaming | M3 |
-| Safari | Not tested |
-| Real phones on the rig's USB (scrcpy) | Built and unit-tested; streaming and touch not yet checked on a phone |
-| Device capacity numbers | Estimated from memory (baseline, per-emulator overhead, build reserve), not yet measured on the rig |
-| `lsim top`, a terminal view of Activity | Designed, not built |
-| Idle frame rate | About 3 fps against a 10 fps floor |
-| Glass-to-glass latency | Not measured yet |
-
-The full roadmap and the M0 acceptance list are in [docs/PLAN.md](docs/PLAN.md); the
-wire contract is in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+localSim is pre-alpha. Today it runs Android emulators and USB phones on the rig; next
+come pairing by six-digit comparison (`lsim pin` stands in for now), builds from
+`lsim.toml`, `.aab` installs and the iOS simulator. Glass-to-glass latency and device
+capacity are not yet measured on real hardware. The milestones and acceptance lists are in
+[docs/PLAN.md](docs/PLAN.md); the wire contract is in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## Without Thunderbolt 4 (opt-in)
 
@@ -201,6 +197,32 @@ and goes (we measured 5–300 ms), so the screen lags more. Ethernet is close to
 To go back to Thunderbolt 4, set `HostName` to the bridge address and deploy without
 `--lan`.
 
+## Two Macs, one rig
+
+A rig serves two Macs by default (one rig and two Macs, three machines): one on the cable
+and one on the network, or two on the network. Each Mac is pinned under its own name and
+picks its own device, so they can watch different emulators at once. If both are on the same
+device, the Mac on the cable drives it (touch, keys, rotate, app actions) and the other
+watches, with a VIEW ONLY tag; with no Mac on the cable, both may drive.
+
+1. On the first Mac, `lsim pin --lan` (so the rig's certificate names its network address) and
+   `lsim rig deploy --lan --source emulator`. The daemon now listens on the cable and on the
+   network, each address on its own, and announces itself on the network as a callsign and a port.
+2. On the second Mac, install localSim as in [Get started](#get-started), then
+   `lsim scan --write`. It looks for the rig on your network (a few seconds), checks it
+   answers, and adds it to `~/.ssh/config` (`--user <name>` if your account on the rig is
+   named differently).
+3. Give the second Mac SSH access: on the rig, run `scripts/rig-bootstrap.sh rig "<its public
+   key line>"` again, with that Mac's key. `lsim scan` tells you whether this is still needed.
+4. `lsim pin --lan --as primary-bravo`, then `lsim open`.
+
+Pinning only ever adds addresses to the rig's certificate. If a pin does change it, `lsim pin`
+says so, and each other Mac runs `lsim pin` once to take the new certificate. `lsim pin`
+refuses to overwrite a name another Mac holds, and refuses a third Mac. To serve more, raise
+the limit on both ends: `lsim pin --max-primaries 3` and `lsim rig deploy --max-primaries 3`
+(or set `LSIM_MAX_PRIMARIES`). The Rigs page lists every pinned Mac, and the audit log says
+which one did each action. The Wi-Fi Mac sees Wi-Fi delay; the cable Mac still sees about 1 ms.
+
 ## Develop
 
 ```bash
@@ -210,6 +232,12 @@ make check   # type-check every workspace + Biome
 make test    # bun test
 make helper  # build the Swift helper
 ```
+
+## Contributing
+
+Issues and pull requests are welcome. Run `make check` and `make test` before sending one.
+Use Bun, not npm. The design rules are in [docs/PLAN.md](docs/PLAN.md), and every security
+control needs a test that proves its refusal.
 
 ## License
 

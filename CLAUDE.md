@@ -7,8 +7,8 @@ canvas (brief, architecture, wireframes) is at
 https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa.
 
 Status: **M0 in progress.** The emulator streams from the rig to Chrome and can be
-driven from it. What works and what doesn't yet is listed in `README.md` ("What works
-today"), which is that list's one home. The full stack table is in `docs/PLAN.md`.
+driven from it. What works today is listed in `README.md` ("What works today"), which is that
+list's one home; what is still to come is in its "Roadmap" and `docs/PLAN.md`. The full stack table is in `docs/PLAN.md`.
 
 ## Machines
 
@@ -20,6 +20,13 @@ today"), which is that list's one home. The full stack table is in `docs/PLAN.md
 - Link: Thunderbolt Bridge (plain IP) by default; the local network (Wi-Fi, Ethernet) is
   an opt-in (`--lan` on `lsim pin` and `lsim rig deploy`) on the same code path, so never
   write code that assumes Thunderbolt. `HostName` in `~/.ssh/config` picks the address.
+- One rig serves two Macs by default (`--max-primaries`, `LSIM_MAX_PRIMARIES`; one constant,
+  `DEFAULT_MAX_PRIMARIES`). Each is pinned under its own name (`lsim pin --as`, one
+  `peers/<name>.crt` on the rig), and with `--lan` `lsimd` opens one listener per address the
+  rig's certificate names and announces itself over Bonjour. `lsim pin` only ever adds addresses
+  to that certificate. Each viewer picks its own device; on a shared one the Mac on the cable
+  drives and the rest watch (`lsimd` enforces it). Whatever `lsim scan` hears is untrusted:
+  it finds an address, and the pinned keys decide who gets in.
 - This session runs on the primary. Anything for the rig goes there by rsync/ssh (the
   rig's hostname gets fixed in M0). Never assume a command ran on the rig because it
   ran here.
@@ -28,7 +35,7 @@ today"), which is that list's one home. The full stack table is in `docs/PLAN.md
 
 ```
 apps/cli/              lsim: Bun + Ink, compiled to ~/.local/bin/lsim (primary)
-  src/commands/        one file per command: pair, doctor, rig, devices, open, run, build, tunnel, adb, logs
+  src/commands/        one file per command: pair, scan, doctor, rig, devices, open, run, build, tunnel, adb, logs
   src/proxy/           loopback proxy for the viewer: holds the rig keys, Host/Origin checks, session cookie
 apps/daemon/           lsimd: Bun.serve, mTLS-only (rig)
   src/routes/ src/ws/  REST + WebSocket handlers, scope-checked
@@ -40,7 +47,7 @@ apps/viewer/           React 19 on Bun's bundler, served through the proxy; desk
   src/stream/          worker + WebCodecs decode, outside React's render path
 packages/protocol/     the wire contract: message schemas, versions, size limits; depends on nothing
 packages/security/     identity keys (Keychain), mTLS pinning, numeric-comparison pairing, scopes, Origin checks
-packages/link/         bridge detection, Bonjour (_lsim._tcp), tunnels, remote adb, all inside the TLS channel
+packages/link/         Bonjour discovery and announcement (_lsim._tcp); bridge detection, tunnels and remote adb to come, all inside the TLS channel
 packages/devices/      DeviceAdapter port; android/ (emulator gRPC + adb, USB phones via scrcpy), capacity, macmon sampler; ios/ (M3)
 packages/stream/       encoder bridge, H.264 Annex-B framing, scrcpy packet parser (holds the pinned scrcpy-server version and SHA-256)
 packages/builds/       lsim.toml parser, rsync sync, recipe runner, artifact store
