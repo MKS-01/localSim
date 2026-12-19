@@ -1,7 +1,7 @@
 import { type EncodedFrame, SCRCPY_VERSION, ScrcpyVideo } from "@mml/stream";
 import { adbRun } from "./adb.ts";
 
-const DEVICE_JAR = "/data/local/tmp/lsim-scrcpy.jar";
+const DEVICE_JAR = "/data/local/tmp/mml-scrcpy.jar";
 const DEVICE_NAME_FIELD = 64;
 const TOUCH = 2;
 const KEYCODE = 0;

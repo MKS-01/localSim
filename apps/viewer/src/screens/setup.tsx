@@ -40,7 +40,7 @@ export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
       body: (
         <>
           <code>mml rig setup</code> installs Homebrew, Bun, a JDK, the Android SDK and the{" "}
-          <code>_lsim</code> user, and keeps the rig awake. Then <code>mml doctor</code>. It lists
+          <code>_mml</code> user, and keeps the rig awake. Then <code>mml doctor</code>. It lists
           the few things only you can do at the rig (SDK licences, sudo once, FileVault). For iOS
           simulators, install Xcode on the rig too.
         </>
@@ -70,7 +70,7 @@ export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
       title: "Create an Android device",
       body: (
         <>
-          On the rig, as <code>_lsim</code>: <code className={s.wrap}>{AVD_CMD}</code>
+          On the rig, as <code>_mml</code>: <code className={s.wrap}>{AVD_CMD}</code>
         </>
       ),
       done: seen.hasDevices,

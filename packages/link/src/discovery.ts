@@ -5,13 +5,13 @@
  * shell), and only ever used to learn an address. Trust comes from the pinned keys.
  */
 
-export const SERVICE = "_lsim._tcp";
+export const SERVICE = "_mml._tcp";
 /** Announced by `mml pair --on-rig --lan` while pairing is open, and only then. */
-export const PAIR_SERVICE = "_lsim-pair._tcp";
+export const PAIR_SERVICE = "_mml-pair._tcp";
 export type Service = typeof SERVICE | typeof PAIR_SERVICE;
 
 const CALLSIGN = /^[a-z][a-z0-9-]{0,31}$/;
-const INSTANCE = /^lsim ([a-z][a-z0-9-]{0,31})$/;
+const INSTANCE = /^mml ([a-z][a-z0-9-]{0,31})$/;
 const HOST = /^[A-Za-z0-9][A-Za-z0-9-]{0,62}(\.[A-Za-z0-9-]{1,63}){0,4}\.?$/;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const MAX_FOUND = 8;
@@ -24,7 +24,7 @@ export interface FoundRig {
   addresses: string[];
 }
 
-/** Instance names from `dns-sd -B`; anything that isn't "lsim <callsign>" is dropped. */
+/** Instance names from `dns-sd -B`; anything that isn't "mml <callsign>" is dropped. */
 export function parseBrowse(out: string, service: Service = SERVICE): string[] {
   const names = new Set<string>();
   for (const line of out.split("\n")) {
@@ -99,7 +99,7 @@ export function advertise(rig: string, port: number, service: Service = SERVICE)
   if (!CALLSIGN.test(rig) || !Number.isInteger(port)) return { stop() {} };
   try {
     const proc = Bun.spawn(
-      ["dns-sd", "-R", `lsim ${rig}`, service, "local", String(port), `rig=${rig}`, "v=1"],
+      ["dns-sd", "-R", `mml ${rig}`, service, "local", String(port), `rig=${rig}`, "v=1"],
       { stdout: "ignore", stderr: "ignore", stdin: "ignore" },
     );
     return { stop: () => proc.kill() };

@@ -53,7 +53,7 @@ afterAll(() => {
 async function open(port: number | undefined, from?: string) {
   const ws = new WebSocket(`wss://127.0.0.1:${port}/v1/stream`, {
     tls: mtlsClientOptions(alpha, rig.cert),
-    ...(from ? { headers: { "x-lsim-from": from } } : {}),
+    ...(from ? { headers: { "x-mml-from": from } } : {}),
   });
   await new Promise<void>((r) => (ws.onopen = () => r()));
   return ws;

@@ -17,7 +17,7 @@ import { PAIR_LIMITS, PAIR_PORT, type PairHello, type PairOffer, SshKey } from "
 import { identityScript, openPairing, PairingUnreachable, startPairing } from "@mml/security";
 import { printCard } from "../ui/print.tsx";
 import {
-  AS_LSIM,
+  AS_MML,
   LOCAL_HOME,
   linkVia,
   pinCommand,
@@ -68,7 +68,7 @@ export function authorize(sshDir: string, mac: Pick<PairHello, "name" | "sshKey"
 }
 
 /** First line of ~/.ssh/config, so what pairing proved wins over any older entry or Host *. */
-export const SSH_INCLUDE = "Include ~/.lsim/rigs/*.ssh";
+export const SSH_INCLUDE = "Include ~/.mml/rigs/*.ssh";
 
 /** mml's own ssh settings for a paired rig: its account, and only the host key the code covered. */
 export function trustBlock(rig: string, account: string, identityFile?: string): string {
@@ -76,7 +76,7 @@ export function trustBlock(rig: string, account: string, identityFile?: string):
     `Host ${rig}`,
     `  User ${account}`,
     `  HostKeyAlias mml-${rig}`,
-    `  UserKnownHostsFile ~/.lsim/rigs/${rig}.known_hosts`,
+    `  UserKnownHostsFile ~/.mml/rigs/${rig}.known_hosts`,
     "  StrictHostKeyChecking yes",
     ...(identityFile ? [`  IdentityFile ${identityFile}`] : []),
     "",
@@ -140,11 +140,11 @@ function remoteLoginOn(): Promise<boolean> {
   });
 }
 
-/** One line in the rig's audit log; the owner's home holds it until _lsim exists (mml pin moves it). */
+/** One line in the rig's audit log; the owner's home holds it until _mml exists (mml pin moves it). */
 function audit(target: string, ok: boolean): void {
   const line = `${JSON.stringify({ t: new Date().toISOString(), action: "pair", target, ok })}\n`;
   const asMml = Bun.spawnSync(
-    ["sh", "-c", `cd /tmp && ${AS_LSIM} sh -c 'umask 077; cat >> ${RIG_HOME}/audit.log'`],
+    ["sh", "-c", `cd /tmp && ${AS_MML} sh -c 'umask 077; cat >> ${RIG_HOME}/audit.log'`],
     { stdin: new TextEncoder().encode(line), stdout: "ignore", stderr: "ignore" },
   );
   if (asMml.exitCode === 0) return;
@@ -267,7 +267,7 @@ function macSshKey(rig: string): MacKey {
     } catch {}
   }
   const own = join(LOCAL_HOME, "ssh_ed25519");
-  const identityFile = "~/.lsim/ssh_ed25519";
+  const identityFile = "~/.mml/ssh_ed25519";
   if (existsSync(own)) {
     return { sshKey: keyOnly(readFileSync(`${own}.pub`, "utf8")), identityFile, save() {} };
   }
@@ -390,8 +390,8 @@ export async function pairCommand(rig: string, lan: boolean, as?: string): Promi
         : `Paired, but the ${rig} entry already in ~/.ssh/config does not reach it. Check its HostName is the rig's address, then run mml doctor.`,
     );
   }
-  const ready = ssh(`${AS_LSIM} true`) === 0;
-  // No _lsim yet means no identity on the rig, so rig setup must pin again at its end.
+  const ready = ssh(`${AS_MML} true`) === 0;
+  // No _mml yet means no identity on the rig, so rig setup must pin again at its end.
   if (!ready) rmSync(join(LOCAL_HOME, "rigs", `${rig}.crt`), { force: true });
   printCard({
     tone: "success",

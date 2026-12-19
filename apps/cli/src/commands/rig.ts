@@ -7,7 +7,7 @@ import { exitCode, formatReport } from "./report.ts";
 const verdict = (code: number) =>
   code === 0 ? "Rig ready." : "Stopped at the step above. Do it, then run mml rig setup again.";
 
-/** mml rig setup: apply what can be automated, then pin, which needs the _lsim user it made. */
+/** mml rig setup: apply what can be automated, then pin, which needs the _mml user it made. */
 export async function rigSetupCommand(rig: string): Promise<number> {
   const code = await applySteps(rig);
   if (code !== 0 || isPinned(rig)) return code;

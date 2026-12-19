@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" role="img" aria-label="Two Macs reach one rig. The Thunderbolt Mac and the Wi-Fi Mac each run a browser tab and an mml proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches mmld on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi as an experiment, found with mml scan. mmld runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators, a real phone on USB and iOS simulators, shows activity from macmon, and guards memory.">
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" role="img" aria-label="Two Macs reach one rig. The Thunderbolt Mac and the Wi-Fi Mac each run a browser tab and an mml proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches mmld on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi as an experiment, found with mml scan. mmld runs as _mml, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators, a real phone on USB and iOS simulators, shows activity from macmon, and guards memory.">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 1L9 5L0 9z" fill="#4da3ff"/>
@@ -51,7 +51,7 @@
   <text class="h" x="616" y="52">Rig</text><text class="d" x="656" y="52">the spare Mac</text>
   <rect x="616" y="68" width="240" height="112" rx="6" fill="none" stroke="#4da3ff"/>
   <text class="b" x="630" y="90">mmld</text>
-  <text class="t" x="630" y="110">runs as _lsim, mTLS only</text>
+  <text class="t" x="630" y="110">runs as _mml, mTLS only</text>
   <text class="t" x="630" y="128">one listener per address</text>
   <text class="t" x="630" y="146">each Mac picks its device</text>
   <text class="t" x="630" y="164">audit log: which Mac acted</text>

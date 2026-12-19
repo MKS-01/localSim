@@ -10,5 +10,7 @@ dist/
 *.jks
 *.keystore
 .env*
+.mml/
+# The name before 2026-12-20; old checkouts may still have it.
 .lsim/
 .idea/

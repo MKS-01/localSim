@@ -14,16 +14,16 @@ import { type LinkState, showOpen } from "../ui/open-panel.tsx";
 import { runTasks } from "../ui/tasks.tsx";
 import { buildViewer } from "../viewer-assets.ts";
 
-// Where things live. The rig's identity is _lsim's, in its 700 home.
-export const LOCAL_HOME = join(homedir(), ".lsim");
-export const RIG_HOME = "/var/lsim/.lsim";
+// Where things live. The rig's identity is _mml's, in its 700 home.
+export const LOCAL_HOME = join(homedir(), ".mml");
+export const RIG_HOME = "/var/mml/.mml";
 /** Xcode on the rig, for iOS simulators. Optional. */
 const XCODE = "/Applications/Xcode.app/Contents/Developer";
-const RIG_CODE = "/Users/Shared/localsim";
+const RIG_CODE = "/Users/Shared/mac-mobile-lab";
 // The repo root, so commands work from any folder (rsync and git ls-files run here).
 export const REPO = join(import.meta.dir, "../../../..");
 const PORT = 7412;
-export const AS_LSIM = "sudo -n -u _lsim";
+export const AS_MML = "sudo -n -u _mml";
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const CALLSIGN = /^[a-z][a-z0-9-]{0,31}$/;
@@ -138,7 +138,7 @@ export async function pinCommand(
           // Never fewer than before: another Mac pinned over the network needs the names it has.
           const named = await must(
             rig,
-            `${AS_LSIM} sh -c 'cat ${RIG_HOME}/identity.san 2>/dev/null || true'`,
+            `${AS_MML} sh -c 'cat ${RIG_HOME}/identity.san 2>/dev/null || true'`,
           );
           ips = mergeAddresses(named, ips);
           return lan ? `${ips.length} addresses, via ${linkVia(ip)}` : `via ${linkVia(ip)}`;
@@ -154,7 +154,7 @@ export async function pinCommand(
           // One certificate per name: another Mac pinned as this name must not be overwritten.
           const held = await must(
             rig,
-            `${AS_LSIM} sh -c 'cat ${RIG_HOME}/peers/${name}.crt 2>/dev/null || true'`,
+            `${AS_MML} sh -c 'cat ${RIG_HOME}/peers/${name}.crt 2>/dev/null || true'`,
           );
           if (held.trim() && held.trim() !== macCert.trim()) {
             throw new Error(
@@ -164,7 +164,7 @@ export async function pinCommand(
           isNew = !held.trim();
           // A new name past the limit is refused before the rig changes.
           const pinned = (
-            await must(rig, `${AS_LSIM} sh -c 'ls ${RIG_HOME}/peers 2>/dev/null || true'`)
+            await must(rig, `${AS_MML} sh -c 'ls ${RIG_HOME}/peers 2>/dev/null || true'`)
           )
             .split("\n")
             .filter((f) => f.endsWith(".crt"));
@@ -173,19 +173,19 @@ export async function pinCommand(
               `${rig} already serves ${pinned.length} Mac${pinned.length === 1 ? "" : "s"}, the most it is set to. Raise it with mml pin --max-macs <n> and mml rig deploy --max-macs <n>.`,
             );
           }
-          return `key in ~/.lsim, as ${name}`;
+          return `key in ~/.mml, as ${name}`;
         },
       },
       {
-        title: "The rig's identity, as _lsim",
+        title: "The rig's identity, as _mml",
         run: async () => {
           rigCertBefore = await must(
             rig,
-            `${AS_LSIM} sh -c 'cat ${RIG_HOME}/identity.crt 2>/dev/null || true'`,
+            `${AS_MML} sh -c 'cat ${RIG_HOME}/identity.crt 2>/dev/null || true'`,
           );
-          await must(rig, `${AS_LSIM} sh -c ${shellQuote(identityScript(RIG_HOME, rig, ips))}`);
-          rigCert = await must(rig, `${AS_LSIM} cat ${RIG_HOME}/identity.crt`);
-          return "key in _lsim's home";
+          await must(rig, `${AS_MML} sh -c ${shellQuote(identityScript(RIG_HOME, rig, ips))}`);
+          rigCert = await must(rig, `${AS_MML} cat ${RIG_HOME}/identity.crt`);
+          return "key in _mml's home";
         },
       },
       {
@@ -193,7 +193,7 @@ export async function pinCommand(
         run: async () => {
           await must(
             rig,
-            `printf '%s' ${shellQuote(macCert)} | ${AS_LSIM} sh -c 'umask 077; cat > ${RIG_HOME}/peers/${name}.crt'`,
+            `printf '%s' ${shellQuote(macCert)} | ${AS_MML} sh -c 'umask 077; cat > ${RIG_HOME}/peers/${name}.crt'`,
           );
           mkdirSync(LOCAL_HOME, { recursive: true, mode: 0o700 });
           writeFileSync(join(LOCAL_HOME, "callsign"), `${name}\n`);
@@ -201,10 +201,10 @@ export async function pinCommand(
           const rigCertPath = join(LOCAL_HOME, "rigs", `${rig}.crt`);
           writeFileSync(rigCertPath, rigCert);
           chmodSync(rigCertPath, 0o644);
-          // A rig paired before _lsim existed kept its audit lines in the owner's home.
+          // A rig paired before _mml existed kept its audit lines in the owner's home.
           await must(
             rig,
-            `f=$HOME/.lsim/pair-audit.log; if [ -s "$f" ]; then ${AS_LSIM} sh -c 'umask 077; cat >> ${RIG_HOME}/audit.log' < "$f" && rm "$f"; fi`,
+            `f=$HOME/.mml/pair-audit.log; if [ -s "$f" ]; then ${AS_MML} sh -c 'umask 077; cat >> ${RIG_HOME}/audit.log' < "$f" && rm "$f"; fi`,
           );
           return "both pinned";
         },
@@ -227,7 +227,7 @@ export async function pinCommand(
   );
 }
 
-/** mml rig deploy: copy the tracked source to the rig and (re)start mmld as _lsim. */
+/** mml rig deploy: copy the tracked source to the rig and (re)start mmld as _mml. */
 export async function deployCommand(
   rig: string,
   source: string,
@@ -311,24 +311,24 @@ export async function deployCommand(
       {
         title: "Stop the old mmld",
         run: async () => {
-          await sshShell(rig).run(`${AS_LSIM} pkill -f 'apps/daemon/src/index.ts' ; sleep 1`);
+          await sshShell(rig).run(`${AS_MML} pkill -f 'apps/daemon/src/index.ts' ; sleep 1`);
           return "stopped";
         },
       },
       {
         title: lan
-          ? "Start mmld as _lsim, on Thunderbolt and the local network (--lan)"
-          : "Start mmld as _lsim, on Thunderbolt only",
+          ? "Start mmld as _mml, on Thunderbolt and the local network (--lan)"
+          : "Start mmld as _mml, on Thunderbolt only",
         run: async () => {
           // With --lan, every address the rig's certificate names, so a Mac on Thunderbolt and
           // one on the network both reach it. Without it, only the address dialled now.
           const binds = lan ? [...new Set([ip, ...(await rigAddresses(rig))])] : [ip];
           const start =
             // The whole subshell is redirected: any fd left on the SSH channel keeps ssh waiting.
-            `cd /tmp && ${AS_LSIM} /bin/sh -c "(cd ${RIG_CODE} && trap '' HUP && ` +
-            `HOME=/var/lsim PATH=/opt/homebrew/bin:/usr/bin:/bin exec /opt/homebrew/bin/bun apps/daemon/src/index.ts ` +
+            `cd /tmp && ${AS_MML} /bin/sh -c "(cd ${RIG_CODE} && trap '' HUP && ` +
+            `HOME=/var/mml PATH=/opt/homebrew/bin:/usr/bin:/bin exec /opt/homebrew/bin/bun apps/daemon/src/index.ts ` +
             `${binds.map((b) => `--bind ${b}`).join(" ")}${lan ? " --lan" : ""} --max-macs ${limit} --port ${PORT} --home ${RIG_HOME} --rig ${rig} --source ${source}) ` +
-            `</dev/null >/var/lsim/mmld.log 2>&1 &"`;
+            `</dev/null >/var/mml/mmld.log 2>&1 &"`;
           await must(rig, start);
           await Bun.sleep(1500);
           return via === "Thunderbolt" ? `${ip}:${PORT}` : `${via}, port ${PORT}`;
@@ -338,7 +338,7 @@ export async function deployCommand(
     async () => ({
       tone: "success",
       title: "mmld is running · last log lines",
-      lines: (await must(rig, `${AS_LSIM} tail -3 /var/lsim/mmld.log`)).trim().split("\n"),
+      lines: (await must(rig, `${AS_MML} tail -3 /var/mml/mmld.log`)).trim().split("\n"),
     }),
   );
 }

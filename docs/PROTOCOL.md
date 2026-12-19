@@ -1,6 +1,6 @@
-# localSim wire protocol
+# mac-mobile-lab wire protocol
 
-The contract between the `lsim` proxy (a Mac) and `lsimd` (rig). Source of truth:
+The contract between the `mml` proxy (a Mac) and `mmld` (rig). Source of truth:
 `packages/protocol/src/index.ts`. Within a protocol version every change is additive-only.
 
 **Version 1.**
@@ -11,9 +11,9 @@ Three hops carry a device's screen to a browser tab. Only the middle one is this
 
 | Hop | Carries | Protection |
 |---|---|---|
-| Browser ↔ `lsim` proxy, on `127.0.0.1` | The viewer's page and `/api/*`, `/ws/stream` | Host and Origin checks, a `SameSite=Strict` session cookie (see the last section) |
-| **Proxy ↔ `lsimd`, this document** | HTTPS requests and one WebSocket, `/v1/*` | Mutual TLS 1.3, both keys pinned, every message schema-checked with a size limit |
-| `lsimd` ↔ the device | adb, the emulator's gRPC and scrcpy-server on the rig's loopback; `simctl` and `lsim-helper` as subprocesses for iOS | Never leaves the rig; runs as `_lsim` |
+| Browser ↔ `mml` proxy, on `127.0.0.1` | The viewer's page and `/api/*`, `/ws/stream` | Host and Origin checks, a `SameSite=Strict` session cookie (see the last section) |
+| **Proxy ↔ `mmld`, this document** | HTTPS requests and one WebSocket, `/v1/*` | Mutual TLS 1.3, both keys pinned, every message schema-checked with a size limit |
+| `mmld` ↔ the device | adb, the emulator's gRPC and scrcpy-server on the rig's loopback; `simctl` and `mml-helper` as subprocesses for iOS | Never leaves the rig; runs as `_mml` |
 
 Two kinds of traffic share the link. **Request and answer** (HTTP) lists devices, boots and stops
 them, installs a build and reads the rig's state. **The stream** (one WebSocket per viewer)
@@ -22,33 +22,33 @@ its own device; see [One session, step by step](#one-session-step-by-step).
 
 ## Transport
 
-- `lsimd` listens on concrete IPs, never a wildcard: the bridge address, and only with
+- `mmld` listens on concrete IPs, never a wildcard: the bridge address, and only with
   `--lan` the rig's local-network addresses too (it refuses them otherwise). One listener
   per address, at most 4, all with the same TLS and the same pinned peers, so a Mac on the
   Thunderbolt and a Mac on the network can both connect. One bad address stops it before any
   listener opens.
 - Every connection is mutual TLS 1.3. Each side trusts only the other's pinned certificate.
-  `lsim pin` swaps them over the SSH link that [pairing](#pairing) set up. Each Mac is pinned
+  `mml pin` swaps them over the SSH link that [pairing](#pairing) set up. Each Mac is pinned
   under its own callsign, so several can share one rig.
-- A Mac sends `x-lsim-from: <callsign>` on each request and on the stream upgrade, and
+- A Mac sends `x-mml-from: <callsign>` on each request and on the stream upgrade, and
   the audit log records it as `by`. It is a label from a peer that already passed mutual
   TLS, not a second proof of identity; a name that is not a pinned peer's is dropped.
 - A rig serves at most `--max-macs` pinned Macs (default 2); more pinned certificates
-  stop `lsimd`. With `--lan` it announces `_lsim._tcp` over Bonjour with TXT `rig=<callsign>`
+  stop `mmld`. With `--lan` it announces `_mml._tcp` over Bonjour with TXT `rig=<callsign>`
   and `v=1` and its port, nothing else. An announcement only says where to look.
-- The browser never connects to `lsimd`. It talks to the `lsim` proxy on `127.0.0.1`,
-  which holds the keys and forwards `/api/<path>` to `lsimd`'s `/v1/<path>` and
+- The browser never connects to `mmld`. It talks to the `mml` proxy on `127.0.0.1`,
+  which holds the keys and forwards `/api/<path>` to `mmld`'s `/v1/<path>` and
   `/ws/stream` to `/v1/stream`. Request bodies are capped at 64 KiB, except a build on
   `/api/devices/:avd/install`, which is streamed through, never buffered. The proxy
   answers two paths itself, behind the same session: `GET /local/link` → `{ "via":
   "Thunderbolt" | "Wi-Fi" | "Ethernet" | "network" | null }`, and `GET /local/host` → `{ cpu,
   memory: HostMemory | null }` for the Mac's own CPU and memory.
-- The rig's certificate names every address it is reached at (`subjectAltName`); `lsim
+- The rig's certificate names every address it is reached at (`subjectAltName`); `mml
   pin --lan` re-issues it from the same key to add its network addresses.
 
 ## Pairing
 
-`lsim pair --on-rig` opens a separate listener on port 7413, for 2 minutes. `lsimd` is not
+`mml pair --on-rig` opens a separate listener on port 7413, for 2 minutes. `mmld` is not
 involved and never accepts an unpinned peer. It is TLS 1.3 with a throwaway certificate the Mac
 cannot check; the typed code is what proves the two sides. One WebSocket, `/v1/pair`, JSON text,
 at most 4096 bytes a message, one Mac at a time. A request with an `Origin`, an unknown or
@@ -65,22 +65,22 @@ out-of-order message, or a peer that stalls for 10 s before its code is refused.
 Nonces are 32 random bytes in hex. Keys are public key lines without their comment. Each hash is
 SHA-256 over a JSON array of strings, results in lowercase hex:
 
-- `terms` = H(`"lsim-pair-terms-1"`, name, sshKey, rig, account, hostKey)
-- `commit` = H(`"lsim-pair-commit-1"`, terms, rig nonce). The Mac checks it at step 4.
-- code = the first 6 bytes of H(`"lsim-pair-code-1"`, terms, Mac nonce, rig nonce) as a
+- `terms` = H(`"mml-pair-terms-1"`, name, sshKey, rig, account, hostKey)
+- `commit` = H(`"mml-pair-commit-1"`, terms, rig nonce). The Mac checks it at step 4.
+- code = the first 6 bytes of H(`"mml-pair-code-1"`, terms, Mac nonce, rig nonce) as a
   big-endian number, modulo 1,000,000, padded to 6 digits.
 
 The Mac shows the code and the user types it on the rig. Three wrong codes, or three codes handed
 out without a pairing, close the listener. `pair.result` is only a hint: the Mac saves nothing
 until the user confirms that the rig's own screen says it paired. With `--lan` the rig announces
-`_lsim-pair._tcp` over Bonjour, with the same TXT as `_lsim._tcp`, while the window is open.
+`_mml-pair._tcp` over Bonjour, with the same TXT as `_mml._tcp`, while the window is open.
 
 ## One session, step by step
 
-What crosses the link when a Mac opens a device. `lsim open` has already pinned the rig's
+What crosses the link when a Mac opens a device. `mml open` has already pinned the rig's
 certificate, and the browser holds a session cookie for the proxy.
 
-1. **Hello.** `GET /v1/hello` answers `{ "protocol": 1, "daemon": "lsimd", ... }`. A proxy that
+1. **Hello.** `GET /v1/hello` answers `{ "protocol": 1, "daemon": "mmld", ... }`. A proxy that
    sees another `protocol` stops. The header's "linked" state comes from this.
 2. **List.** `GET /v1/devices` answers the devices and their `state`. Nothing runs until asked.
 3. **Boot.** `POST /v1/devices/Pixel_8/boot`. Past comfortable the rig answers `409` with
@@ -129,6 +129,9 @@ reflects it. An unpinned peer cannot connect at all: the TLS handshake fails.
   `drive` goes only to a connection on a shared device; `select` is sent only by the viewer.
 - A change that cannot be additive makes version 2: `hello.protocol` says which, and a proxy
   refuses a rig whose `protocol` it does not know.
+- One exception, before any release: on 2026-12-20 the project's rename changed `hello.daemon`,
+  the `x-mml-from` header, the Bonjour services and the pairing labels, all from `lsim`. Nothing
+  bridges the two: each side refuses the other at `hello`, so update both Macs together.
 - `docs/PROTOCOL.md` changes in the same commit as `packages/protocol`.
 
 ## Limits
@@ -147,7 +150,7 @@ A message over a limit is refused before it is parsed.
 ### `GET /v1/hello`
 
 ```json
-{ "protocol": 1, "daemon": "lsimd", "version": "0.0.0", "rig": "rig-alpha" }
+{ "protocol": 1, "daemon": "mmld", "version": "0.0.0", "rig": "rig-alpha" }
 ```
 
 `rig` is a callsign (`^[a-z][a-z0-9-]{0,31}$`), never the hostname. Unknown keys are
@@ -180,7 +183,7 @@ otherwise, and then `detail` says why in words. `boot` and `stop` on it are refu
 An iOS simulator has `platform: "ios"`, `kind: "simulator"`, `os` (such as `"iOS 27.0"`),
 `api: null` and an `avd` of `ios-<name>-<version>`, such as `ios-iphone-17e-27.0`. Only a rig
 with Xcode lists any. A viewer from before `"ios"` existed refuses the whole list, so update
-localSim on every Mac before starting this `lsimd` on a rig with Xcode.
+mac-mobile-lab on every Mac before starting this `mmld` on a rig with Xcode.
 
 ### `POST /v1/devices/:avd/<action>`
 
@@ -188,7 +191,7 @@ No body, except `install`. Every answer is `{ "ok": boolean, "text": string ≤ 
 
 | Action | Does | Audited |
 |---|---|---|
-| `boot` | Starts the emulator or simulator headless, as `_lsim`; answers at once, `state` shows `booting` until it is up | `device.boot` |
+| `boot` | Starts the emulator or simulator headless, as `_mml`; answers at once, `state` shows `booting` until it is up | `device.boot` |
 | `stop` | Stops it; if it was on the stream, the stream shows nothing | `device.stop` |
 | `select` | The older way: shows a running device on every connected viewer, each getting a `device` message and a key frame. A viewer now chooses for itself with the stream's `select` message | no |
 | `install` | Body: one APK, or for iOS a zip holding one simulator `.app`. `Content-Length` required, at most 512 MiB, streamed to a private file, checked for the zip signature, installed with `adb install -r -t` or `simctl install`, then deleted | `install` |
@@ -212,7 +215,7 @@ open. Nothing else polls it. `rig`, then:
 
 - `hardware`: `chip`, `gpuCores`, `p` and `e` (`pct`, `mhz`, `cores`), `gpu` (`pct`,
   `mhz`), `power` (`cpuW`, `gpuW`, `mediaW`, `totalW`), `tempC`, `fansRpm`. From macmon, which
-  lsimd runs only while someone polls (it stops 6 s after the last request). `null` where
+  mmld runs only while someone polls (it stops 6 s after the last request). `null` where
   macmon is not installed.
 - `memory`: the same `HostMemory` as `/v1/rig`.
 - `capacity`: `running`, `comfortable`, `max` devices (emulators and simulators), and the numbers behind them
@@ -220,7 +223,7 @@ open. Nothing else polls it. `rig`, then:
   is in `docs/PLAN.md`.
 - `workloads` (at most 32): `id`, `name`, `kind` (`emulator`, `simulator`, `usb`, `build`, `system`),
   `state`, `memBytes`, `cpuPct` (of one core), `gpuPct`, `stream` (`fps`, `mbps`, only
-  for the device on the stream), `upS`. Only localSim's own workloads are named; everything
+  for the device on the stream), `upS`. Only mac-mobile-lab's own workloads are named; everything
   else on the Mac is one `system` row. No serials, users, paths or process names.
 
 ### `GET /v1/rig`
@@ -231,7 +234,7 @@ The rig's callsign, `version`, key fingerprint (`key`, SHA-256 as colon-separate
 only), and `activity`: up to 50 audit entries `{ t, action, target, ok, by? }` (`by` is the pinned
 the Mac's callsign, absent on older entries), newest first.
 
-Added in M0 step 5, both optional (an older lsimd leaves them out):
+Added in M0 step 5, both optional (an older mmld leaves them out):
 
 - `memory`: a `HostMemory`, `{ totalBytes, appBytes, wiredBytes, compressedBytes,
   cachedBytes, swapUsedBytes, pressure }`, split as Activity Monitor does (app = anonymous
@@ -259,10 +262,10 @@ Text messages are JSON control messages. Binary messages are video frames, rig �
 
 - Baseline profile, no B-frames. The SPS carries a VUI with `max_num_reorder_frames = 0`,
   so a decoder shows each frame the moment it is decoded (VideoToolbox writes no VUI;
-  `lsimd` adds one).
-- A new viewer's first frame is a key frame: `lsimd` replays the frames since the last
+  `mmld` adds one).
+- A new viewer's first frame is a key frame: `mmld` replays the frames since the last
   key frame on connect, so a still screen shows at once. While the source is idle,
-  `lsimd` repeats the last picture five times at 10 fps, then at 2 fps, with a key frame at
+  `mmld` repeats the last picture five times at 10 fps, then at 2 fps, with a key frame at
   least every 5 seconds or so. A viewer that falls behind (over 512 KiB
   unsent) has frames dropped, not queued, and resumes at the next key frame. The proxy
   applies the same rule on its hop to the browser and drops any frame that fails to parse.
@@ -283,16 +286,16 @@ Text messages are JSON control messages. Binary messages are video frames, rig �
 | `drive` | rig → Mac | `allowed`: whether this connection may drive the device it shows. Sent only when it changes (a connection may drive until told otherwise). A Mac on Thunderbolt drives a device before a Mac on the network does: while one is watching it, the others get `false`, and their `touch`, `key`, `rotate`, `posture`, `openUrl` and `app` are dropped (the actions answer with an error `notice`) |
 | `log` | rig → Mac | `lines`: up to 200 of `{ t, level, tag, pid, msg }`: `t` ms since the epoch (device clock), `level` one of `V D I W E F`, `tag` ≤ 64 chars, `msg` ≤ 1000 chars (the rig cuts longer ones) |
 
-Touch coordinates are fractions so the viewer needs no device size; `lsimd` scales them
+Touch coordinates are fractions so the viewer needs no device size; `mmld` scales them
 to the device's pixels, following the picture's orientation. Input and actions go only
 to the device this connection shows. Each device has one session however many viewers
 watch it, and it closes when the last one leaves; a new viewer starts on the device shown
 last. No message can carry a command or a file: `openUrl` and
-`app` values are checked against the patterns above at the proxy and again in `lsimd`
+`app` values are checked against the patterns above at the proxy and again in `mmld`
 before they are single-quoted into the device's shell. `app` and `openUrl` are written to
 the rig's audit log (time, action, target, result).
 
-`lsimd` sends `log` batches every 100 ms and replays its last 500 lines to a viewer that
+`mmld` sends `log` batches every 100 ms and replays its last 500 lines to a viewer that
 connects. When the device rotates or folds, the picture changes shape and the stream restarts at
 the new size with a key frame. A viewer that sends `log`, `notice`, `device` or `drive` is
 closed with `1008`.
@@ -332,4 +335,4 @@ Recorded here because it guards the wire. The proxy refuses, in order:
 2. an `Origin` other than those, or a missing `Origin` on a WebSocket upgrade or a
    non-GET request → `403` (CSRF); `Sec-Fetch-Site: cross-site` → `403`;
 3. no valid session cookie → `401`. The cookie (`HttpOnly; SameSite=Strict`) is set only
-   by opening the single-use launch URL that `lsim open` prints.
+   by opening the single-use launch URL that `mml open` prints.

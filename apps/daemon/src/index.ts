@@ -1,4 +1,4 @@
-// mmld entry point. Runs on the rig as _lsim.
+// mmld entry point. Runs on the rig as _mml.
 //   bun apps/daemon/src/index.ts --bind 10.0.0.1 [--port 7412] [--source test-pattern]
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -36,7 +36,7 @@ const { values } = parseArgs({
     // Opt-in: listen on local-network addresses (Wi-Fi, Ethernet), not only Thunderbolt.
     lan: { type: "boolean", default: false },
     port: { type: "string", default: "7412" },
-    home: { type: "string", default: join(homedir(), ".lsim") },
+    home: { type: "string", default: join(homedir(), ".mml") },
     rig: { type: "string", default: "rig-alpha" },
     source: { type: "string", default: "test-pattern" },
     ffmpeg: { type: "string", default: "/opt/homebrew/bin/ffmpeg" },
@@ -51,7 +51,7 @@ const { values } = parseArgs({
       default: join(import.meta.dir, "../../../native/mml-helper/.build/release/mml-helper"),
     },
     // The pinned scrcpy-server that `mml rig setup` installs, for real phones over USB.
-    scrcpy: { type: "string", default: "/opt/homebrew/share/lsim/scrcpy-server-v5.1.jar" },
+    scrcpy: { type: "string", default: "/opt/homebrew/share/mml/scrcpy-server-v5.1.jar" },
   },
 });
 

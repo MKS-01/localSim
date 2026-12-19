@@ -8,7 +8,7 @@ export const DEFAULT_MAX_MACS = 2;
 
 /**
  * Shell script that creates a P-256 identity (key + self-signed cert, 10 years) in `dir`
- * if none exists. Run where the key must live (the rig as _lsim, or your Mac), so the
+ * if none exists. Run where the key must live (the rig as _mml, or your Mac), so the
  * private key never crosses the link. openssl does the crypto; nothing home-made.
  *
  * `ips` are the addresses the cert must name (the rig's Thunderbolt address, plus its network

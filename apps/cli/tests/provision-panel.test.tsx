@@ -11,7 +11,7 @@ const step = (id: string, title: string): Step => ({
 });
 const steps = [
   step("brew", "Homebrew"),
-  step("user", "_lsim user"),
+  step("user", "_mml user"),
   step("sdk", "Android SDK"),
   step("img", "Android platform-tools, emulator, system image"),
 ];
@@ -24,7 +24,7 @@ test("the panel shows each step's state, a card for what needs a person, and the
       outcome: {
         status: "manual",
         detail: "missing",
-        instructions: ["sudo sh /tmp/lsim-setup.sh"],
+        instructions: ["sudo sh /tmp/mml-setup.sh"],
       },
     },
   ];
@@ -36,8 +36,8 @@ test("the panel shows each step's state, a card for what needs a person, and the
   expect(live).toContain("✓ Homebrew");
   expect(live).toContain("2/4 · 1.5s");
   expect(live).toMatch(/⠋ Android SDK\s+checking…/);
-  expect(live).toContain("! _lsim user · run once on the rig");
-  expect(live).toContain("sudo sh /tmp/lsim-setup.sh");
+  expect(live).toContain("! _mml user · run once on the rig");
+  expect(live).toContain("sudo sh /tmp/mml-setup.sh");
 
   const over = renderToString(
     <ProvisionPanel

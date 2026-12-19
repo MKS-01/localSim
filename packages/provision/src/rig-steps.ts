@@ -1,11 +1,11 @@
 import { SCRCPY_SHA256, SCRCPY_URL, SCRCPY_VERSION } from "@mml/stream";
 import { must, type Step, succeeds } from "./step.ts";
 
-export const LSIM_USER = "_lsim";
-export const LSIM_HOME = "/var/lsim";
+export const MML_USER = "_mml";
+export const MML_HOME = "/var/mml";
 export const ANDROID_SDK = "/opt/homebrew/share/android-commandlinetools";
 /** The pinned scrcpy-server for real phones; mmld pushes it to the phone it mirrors. */
-export const SCRCPY_JAR = `/opt/homebrew/share/lsim/scrcpy-server-v${SCRCPY_VERSION}.jar`;
+export const SCRCPY_JAR = `/opt/homebrew/share/mml/scrcpy-server-v${SCRCPY_VERSION}.jar`;
 /** Xcode is the user's own download (it needs an Apple ID); only iOS simulators use it. */
 export const XCODE_DEV = "/Applications/Xcode.app/Contents/Developer";
 export const JAVA_HOME = "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home";
@@ -38,14 +38,14 @@ export const imageDir = (image: string) => `${ANDROID_SDK}/${image.split(";").jo
 /** Root-level setup the user runs once with sudo. Idempotent; reviewable on the rig. */
 export function systemScript(): string {
   return `#!/bin/bash
-# mac-mobile-lab rig system setup. Run once with: sudo bash ~/.lsim/sudo/system.sh
-# Safe to run again. Creates the ${LSIM_USER} role account that runs emulators and builds,
-# lets the owner start processes as ${LSIM_USER} (never as root), and keeps the rig awake
+# mac-mobile-lab rig system setup. Run once with: sudo bash ~/.mml/sudo/system.sh
+# Safe to run again. Creates the ${MML_USER} role account that runs emulators and builds,
+# lets the owner start processes as ${MML_USER} (never as root), and keeps the rig awake
 # on power with the lid closed.
 set -euo pipefail
 OWNER="\${SUDO_USER:?run this with sudo, from the owner account}"
 
-if ! dscl . -read /Users/${LSIM_USER} >/dev/null 2>&1; then
+if ! dscl . -read /Users/${MML_USER} >/dev/null 2>&1; then
   # Hidden role account: UID below 500, no password, no login shell.
   used=" $(dscl . -list /Users UniqueID | awk '{print $2}' | tr '\\n' ' ') $(dscl . -list /Groups PrimaryGroupID | awk '{print $2}' | tr '\\n' ' ') "
   id=""
@@ -53,30 +53,30 @@ if ! dscl . -read /Users/${LSIM_USER} >/dev/null 2>&1; then
     case "$used" in *" $i "*) ;; *) id=$i; break ;; esac
   done
   [ -n "$id" ] || { echo "no free id between 400 and 499"; exit 1; }
-  dscl . -create /Groups/${LSIM_USER}
-  dscl . -create /Groups/${LSIM_USER} PrimaryGroupID "$id"
-  dscl . -create /Groups/${LSIM_USER} RealName "mac-mobile-lab"
-  dscl . -create /Groups/${LSIM_USER} Password "*"
-  dscl . -create /Users/${LSIM_USER}
-  dscl . -create /Users/${LSIM_USER} UniqueID "$id"
-  dscl . -create /Users/${LSIM_USER} PrimaryGroupID "$id"
-  dscl . -create /Users/${LSIM_USER} UserShell /usr/bin/false
-  dscl . -create /Users/${LSIM_USER} NFSHomeDirectory ${LSIM_HOME}
-  dscl . -create /Users/${LSIM_USER} RealName "mac-mobile-lab"
-  dscl . -create /Users/${LSIM_USER} Password "*"
-  dscl . -create /Users/${LSIM_USER} IsHidden 1
-  echo "created ${LSIM_USER} (id $id)"
+  dscl . -create /Groups/${MML_USER}
+  dscl . -create /Groups/${MML_USER} PrimaryGroupID "$id"
+  dscl . -create /Groups/${MML_USER} RealName "mac-mobile-lab"
+  dscl . -create /Groups/${MML_USER} Password "*"
+  dscl . -create /Users/${MML_USER}
+  dscl . -create /Users/${MML_USER} UniqueID "$id"
+  dscl . -create /Users/${MML_USER} PrimaryGroupID "$id"
+  dscl . -create /Users/${MML_USER} UserShell /usr/bin/false
+  dscl . -create /Users/${MML_USER} NFSHomeDirectory ${MML_HOME}
+  dscl . -create /Users/${MML_USER} RealName "mac-mobile-lab"
+  dscl . -create /Users/${MML_USER} Password "*"
+  dscl . -create /Users/${MML_USER} IsHidden 1
+  echo "created ${MML_USER} (id $id)"
 fi
-mkdir -p ${LSIM_HOME}
-chown ${LSIM_USER}:${LSIM_USER} ${LSIM_HOME}
-chmod 700 ${LSIM_HOME}
+mkdir -p ${MML_HOME}
+chown ${MML_USER}:${MML_USER} ${MML_HOME}
+chmod 700 ${MML_HOME}
 
-# The owner may run commands as ${LSIM_USER} without a password; nothing as root.
-rule="$OWNER ALL=(${LSIM_USER}) NOPASSWD: ALL"
+# The owner may run commands as ${MML_USER} without a password; nothing as root.
+rule="$OWNER ALL=(${MML_USER}) NOPASSWD: ALL"
 tmp=$(mktemp)
 echo "$rule" >"$tmp"
 visudo -cf "$tmp" >/dev/null
-install -m 0440 -o root -g wheel "$tmp" /etc/sudoers.d/lsim
+install -m 0440 -o root -g wheel "$tmp" /etc/sudoers.d/mml
 rm -f "$tmp"
 
 # On power: never sleep, including with the lid closed (M0 acceptance 5).
@@ -212,13 +212,13 @@ export function rigSteps(cfg: RigConfig): Step[] {
     },
     {
       id: "system",
-      title: `${LSIM_USER} user, sudo rule, no sleep on power`,
+      title: `${MML_USER} user, sudo rule, no sleep on power`,
       async check(sh) {
         const missing: string[] = [];
-        if (!(await succeeds(sh, `dscl . -read /Users/${LSIM_USER} UniqueID`))) {
-          missing.push(`${LSIM_USER} user`);
-        } else if (!(await succeeds(sh, `sudo -n -u ${LSIM_USER} /usr/bin/true`))) {
-          missing.push(`sudo rule for ${LSIM_USER}`);
+        if (!(await succeeds(sh, `dscl . -read /Users/${MML_USER} UniqueID`))) {
+          missing.push(`${MML_USER} user`);
+        } else if (!(await succeeds(sh, `sudo -n -u ${MML_USER} /usr/bin/true`))) {
+          missing.push(`sudo rule for ${MML_USER}`);
         }
         const custom = (await sh.run("pmset -g custom")).stdout;
         const ac = custom.split("AC Power:")[1] ?? "";
@@ -236,14 +236,14 @@ export function rigSteps(cfg: RigConfig): Step[] {
           const b64 = Buffer.from(systemScript()).toString("base64");
           await must(
             sh,
-            `mkdir -p ~/.lsim/sudo && echo ${b64} | base64 -d > ~/.lsim/sudo/system.sh && chmod 600 ~/.lsim/sudo/system.sh`,
+            `mkdir -p ~/.mml/sudo && echo ${b64} | base64 -d > ~/.mml/sudo/system.sh && chmod 600 ~/.mml/sudo/system.sh`,
           );
         },
         instructions: [
           "Needs your rig password once. mml rig setup puts the script on the rig; read it:",
-          `  ssh ${cfg.host} cat .lsim/sudo/system.sh`,
+          `  ssh ${cfg.host} cat .mml/sudo/system.sh`,
           "then run it:",
-          `  ${ssh("sudo bash ~/.lsim/sudo/system.sh")}`,
+          `  ${ssh("sudo bash ~/.mml/sudo/system.sh")}`,
         ],
       },
     },

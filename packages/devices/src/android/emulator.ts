@@ -27,7 +27,7 @@ export interface EmulatorGrpc {
   protoPath: string;
   /** Always loopback: the emulator's gRPC must never be reachable from the network. */
   port: number;
-  /** The console auth token (-grpc-use-token); read from _lsim's 600 token file. */
+  /** The console auth token (-grpc-use-token); read from _mml's 600 token file. */
   token: string;
   /** Frames are scaled to fit this box, keeping the device's shape in either orientation. */
   box: number;

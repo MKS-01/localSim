@@ -166,13 +166,13 @@ describe("unreachable rig", () => {
 describe("system script", () => {
   const script = systemScript();
 
-  test("grants sudo only as _lsim, never as root", () => {
-    expect(script).toContain('rule="$OWNER ALL=(_lsim) NOPASSWD: ALL"');
+  test("grants sudo only as _mml, never as root", () => {
+    expect(script).toContain('rule="$OWNER ALL=(_mml) NOPASSWD: ALL"');
     expect(script).not.toMatch(/ALL=\(ALL\)|ALL=\(root\)/);
   });
 
   test("validates the sudoers rule before installing it", () => {
-    expect(script.indexOf("visudo -cf")).toBeLessThan(script.indexOf("/etc/sudoers.d/lsim"));
+    expect(script.indexOf("visudo -cf")).toBeLessThan(script.indexOf("/etc/sudoers.d/mml"));
   });
 
   test("passes bash's syntax check", () => {

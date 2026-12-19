@@ -238,7 +238,7 @@ export function createDaemon(opts: DaemonOptions) {
   // peer that already passed mutual TLS, not a second proof of who it is.
   const peerNames = new Set(opts.peerNames ?? []);
   const peerOf = (req: Request) => {
-    const from = req.headers.get("x-lsim-from");
+    const from = req.headers.get("x-mml-from");
     return from && peerNames.has(from) ? from : null;
   };
   const byOf = (req: Request) => {

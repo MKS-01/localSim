@@ -21,7 +21,7 @@ export interface AuditEntry {
 
 export type Audit = (e: AuditEntry) => void;
 
-/** Append-only JSON lines, readable by _lsim alone. */
+/** Append-only JSON lines, readable by _mml alone. */
 export function fileAudit(path: string): Audit {
   if (!existsSync(path)) writeFileSync(path, "", { mode: 0o600 });
   chmodSync(path, 0o600);

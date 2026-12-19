@@ -51,7 +51,7 @@ test("what pairing proved wins over an older entry and a lax Host *, and is adde
 
   // ssh expands ~ from the account, not $HOME, so the include points at the test's folder.
   writeFileSync(join(dir, "rig-alpha.ssh"), trustBlock("rig-alpha", "alpha"));
-  writeFileSync(join(dir, "config"), config.replace("~/.lsim/rigs", dir));
+  writeFileSync(join(dir, "config"), config.replace("~/.mml/rigs", dir));
   const out = Bun.spawnSync([
     "ssh",
     "-F",
@@ -63,6 +63,6 @@ test("what pairing proved wins over an older entry and a lax Host *, and is adde
   expect(out).toMatch(/^user alpha$/m);
   expect(out).toMatch(/^hostkeyalias mml-rig-alpha$/m);
   expect(out).toMatch(/^stricthostkeychecking (yes|true)$/m);
-  expect(out).toMatch(/^userknownhostsfile \S+\/\.lsim\/rigs\/rig-alpha\.known_hosts$/m);
+  expect(out).toMatch(/^userknownhostsfile \S+\/\.mml\/rigs\/rig-alpha\.known_hosts$/m);
   rmSync(dir, { recursive: true });
 });

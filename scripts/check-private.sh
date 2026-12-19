@@ -2,12 +2,12 @@
 # Fails if a file headed for the repo holds personal details: an email address, a home
 # folder path, a private or SSH public key, or anything in the local pattern file.
 #
-# Personal strings (your name, email, hostnames) go in .lsim/private-patterns, one
+# Personal strings (your name, email, hostnames) go in .mml/private-patterns, one
 # extended regex per line. That folder is gitignored, so the patterns never get committed.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-LOCAL_PATTERNS=".lsim/private-patterns"
+LOCAL_PATTERNS=".mml/private-patterns"
 GENERIC='[A-Za-z0-9._%+-]+@[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|/(Users|home)/[a-z][a-z0-9._-]+/|BEGIN [A-Z ]*PRIVATE KEY|(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9]+) AAAA'
 # Placeholder and service addresses that are fine to publish.
 ALLOWED='@users\.noreply\.github\.com|@example\.(com|org)|noreply@anthropic\.com|/Users/<|/home/<'

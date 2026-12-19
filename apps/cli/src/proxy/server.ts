@@ -163,7 +163,7 @@ export function createProxy(opts: ProxyOptions) {
   origins = new Set(base.map((h) => `http://${h}`));
 
   function fromHeader(): Record<string, string> {
-    return opts.as ? { "x-lsim-from": opts.as } : {};
+    return opts.as ? { "x-mml-from": opts.as } : {};
   }
 
   async function asset(path: string, port: number): Promise<Response> {

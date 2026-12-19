@@ -22,13 +22,13 @@ type Terms = Pick<PairHello, "name" | "sshKey"> & Pick<PairOffer, "rig" | "accou
 // JSON arrays keep field boundaries, so no two different inputs hash the same bytes.
 const sha256 = (...parts: string[]) => createHash("sha256").update(JSON.stringify(parts)).digest();
 const terms = (t: Terms) =>
-  sha256("lsim-pair-terms-1", t.name, t.sshKey, t.rig, t.account, t.hostKey).toString("hex");
+  sha256("mml-pair-terms-1", t.name, t.sshKey, t.rig, t.account, t.hostKey).toString("hex");
 const commitment = (t: Terms, rigNonce: string) =>
-  sha256("lsim-pair-commit-1", terms(t), rigNonce).toString("hex");
+  sha256("mml-pair-commit-1", terms(t), rigNonce).toString("hex");
 
 /** The 6 digits: they change if any key, name or nonce differs between the two sides. */
 export function pairingCode(t: Terms, macNonce: string, rigNonce: string): string {
-  const n = sha256("lsim-pair-code-1", terms(t), macNonce, rigNonce).readUIntBE(0, 6);
+  const n = sha256("mml-pair-code-1", terms(t), macNonce, rigNonce).readUIntBE(0, 6);
   return String(n % 1_000_000).padStart(6, "0");
 }
 

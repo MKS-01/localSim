@@ -24,11 +24,11 @@ beforeAll(async () => {
     tls: mtlsServerOptions(rigId, [alpha.cert]),
     routes: {
       "/v1/hello": (req) =>
-        Response.json({ rig: "rig-alpha", from: req.headers.get("x-lsim-from") }),
+        Response.json({ rig: "rig-alpha", from: req.headers.get("x-mml-from") }),
       "/v1/devices/:avd/install": async (req) =>
         Response.json({ bytes: (await req.arrayBuffer()).byteLength }),
       "/v1/stream": (req, srv) => {
-        streamFrom = req.headers.get("x-lsim-from");
+        streamFrom = req.headers.get("x-mml-from");
         return srv.upgrade(req, { data: undefined }) ? undefined : new Response();
       },
     },

@@ -291,7 +291,7 @@ function InstallRun({ run, onRetry }: { run: Run; onRetry: (() => void) | null }
         )}
         {phase === "installing" && (
           <span className={s.dim}>
-            <Spinner /> Installing on {run.device} as _lsim
+            <Spinner /> Installing on {run.device} as _mml
           </span>
         )}
         {phase === "done" && (
@@ -426,7 +426,7 @@ function Install({ devices }: { devices: Device[] }) {
       ? fits
         ? `Boot an ${fits === "ios" ? "iOS simulator" : "Android device"} first: this build installs only there.`
         : "Boot a device first: a build installs only on a running device."
-      : "Up to 512 MB. The build goes through this Mac's mml proxy to the rig, installs as _lsim, and is audited.";
+      : "Up to 512 MB. The build goes through this Mac's mml proxy to the rig, installs as _mml, and is audited.";
 
   return (
     <section aria-labelledby="install-h" className={s.section}>
@@ -583,8 +583,8 @@ export function DevicesScreen({
             For iOS, install Xcode on the rig, then run <code>mml doctor</code>.
           </>,
           <>
-            No AVD yet? Create one on the rig as _lsim with <code>avdmanager create avd</code>,
-            using the system image <code>mml rig setup</code> installed.
+            No AVD yet? Create one on the rig as _mml with <code>avdmanager create avd</code>, using
+            the system image <code>mml rig setup</code> installed.
           </>,
         ]}
       />
@@ -595,7 +595,7 @@ export function DevicesScreen({
         <DeviceCards devices={devices} refresh={refresh} />
         <p className={s.dim}>
           Nothing starts on its own: each device stays off until you boot it. Boot and Stop run on
-          the rig as _lsim and are written to its audit log.
+          the rig as _mml and are written to its audit log.
         </p>
         <Install devices={devices} />
         <RigGlance />

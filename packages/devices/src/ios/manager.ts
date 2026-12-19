@@ -57,7 +57,7 @@ function shared<T>(ms: number, fn: () => Promise<T>) {
   };
 }
 
-/** iOS simulators on this rig, in the device set of the user mmld runs as (_lsim). */
+/** iOS simulators on this rig, in the device set of the user mmld runs as (_mml). */
 export function iosDevices(o: IosOptions): DeviceManager {
   const simctl = join(o.developerDir, "usr/bin/simctl");
   const env = { ...process.env, DEVELOPER_DIR: o.developerDir };

@@ -10,7 +10,7 @@ import { emulatorInput } from "./input.ts";
 import { logcatLines } from "./logcat.ts";
 
 export interface AndroidOptions {
-  /** _lsim's home: AVDs live in <home>/.android/avd, discovery files under Library. */
+  /** _mml's home: AVDs live in <home>/.android/avd, discovery files under Library. */
   home: string;
   sdk: string;
   /** Frames are scaled to fit this box. */
@@ -22,7 +22,7 @@ export interface AndroidOptions {
 const done = (text: string): ActionResult => ({ ok: true, text });
 const fail = (text: string): ActionResult => ({ ok: false, text });
 
-/** Android emulators on this rig, run as the user mmld runs as (_lsim). */
+/** Android emulators on this rig, run as the user mmld runs as (_mml). */
 export function androidDevices(o: AndroidOptions): DeviceManager {
   const adb = join(o.sdk, "platform-tools/adb");
   const emulator = join(o.sdk, "emulator/emulator");

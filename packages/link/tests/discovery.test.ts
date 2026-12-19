@@ -2,19 +2,19 @@ import { expect, test } from "bun:test";
 import { parseAddresses, parseBrowse, parseLookup } from "../src/discovery.ts";
 
 // Captured from macOS dns-sd, plus what a hostile neighbour could advertise.
-const BROWSE = `Browsing for _lsim._tcp.local
+const BROWSE = `Browsing for _mml._tcp.local
 Timestamp     A/R    Flags  if Domain               Service Type         Instance Name
-22:21:35.128  Add        3  24 local.               _lsim._tcp.          lsim rig-test
-22:21:35.128  Add        3   1 local.               _lsim._tcp.          lsim rig-test
-22:21:35.128  Add        3  13 local.               _lsim._tcp.          lsim -rf
-22:21:35.128  Add        3  13 local.               _lsim._tcp.          lsim Rig; reboot
-22:21:35.128  Rmv        0  13 local.               _lsim._tcp.          lsim rig-gone`;
+22:21:35.128  Add        3  24 local.               _mml._tcp.          mml rig-test
+22:21:35.128  Add        3   1 local.               _mml._tcp.          mml rig-test
+22:21:35.128  Add        3  13 local.               _mml._tcp.          mml -rf
+22:21:35.128  Add        3  13 local.               _mml._tcp.          mml Rig; reboot
+22:21:35.128  Rmv        0  13 local.               _mml._tcp.          mml rig-gone`;
 
 const lookup = (host: string, port: string, txt: string) =>
-  `22:21:37.644  lsim\\032rig-test._lsim._tcp.local. can be reached at ${host}:${port} (interface 15)\n ${txt}\n`;
+  `22:21:37.644  mml\\032rig-test._mml._tcp.local. can be reached at ${host}:${port} (interface 15)\n ${txt}\n`;
 
 test("scanning believes only what mmld would advertise", () => {
-  expect(parseBrowse(BROWSE)).toEqual(["lsim rig-test"]);
+  expect(parseBrowse(BROWSE)).toEqual(["mml rig-test"]);
 
   expect(parseLookup(lookup("rig-host.local.", "7412", "rig=rig-test v=1"))).toEqual({
     host: "rig-host.local.",
