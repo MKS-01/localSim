@@ -216,7 +216,7 @@ Canvas (page, the sum, data sources, terminal view): https://claude.ai/artifact/
 
 - Measure the baseline, overhead and build reserve on rig-alpha, then replace the assumptions.
 - Confirmed on rig-alpha: macmon runs as `_lsim` and reports chip, 16 GPU cores, load and
-  temperatures. It reports no media-engine power on an M1 Pro, so that tile reads "n/a".
+  temperatures. It reports no media-engine power on the rig's chip, so that tile reads "n/a".
 - The terminal view (`lsim top`) from the canvas is designed, not built.
 
 ## 2026-12-18 · Real Android phones on the rig's USB, pulled forward from M4
@@ -225,9 +225,8 @@ Canvas (page, the sum, data sources, terminal view): https://claude.ai/artifact/
 
 - **A USB phone is a device like an emulator**, behind the same `DeviceManager` port
   (`packages/devices/src/android/usb.ts`). No branch on what runs on it. Plugged into the
-  **rig**, not the primary: the rig already has adb, `_lsim` and the TLS channel. The
-  first phone is a Galaxy S22 with a broken screen, which is why mirroring and touch must
-  work with nothing visible on the phone itself.
+  **rig**, not the primary: the rig already has adb, `_lsim` and the TLS channel. Mirroring
+  and touch must work with nothing visible on the phone itself, since its screen may be broken.
 - **Video and touch from scrcpy-server v5.1**, pinned by version and SHA-256 in
   `packages/stream/src/scrcpy.ts`; `lsim rig setup` downloads it and refuses other bytes.
   It gives hardware H.264 straight from the phone, so there is no ffmpeg re-encode, and a
@@ -246,7 +245,7 @@ Canvas (page, the sum, data sources, terminal view): https://claude.ai/artifact/
 
 ### Open
 
-- Glass-to-glass latency on the S22 is not measured yet.
+- Glass-to-glass latency on a real phone is not measured yet.
 - Samsung may refuse hardware-encoder options at some sizes; `max_size` is the same box as
   the emulator's (1600).
 
@@ -396,8 +395,7 @@ those numbers, and `lsimd`'s boot guard does the check. The fields stay on `/v1/
 
 - **Name:** localSim, with the `lsim` CLI and the `lsimd` rig daemon. Rejected: Deskfarm,
   Simrig, Pitwall.
-- **Hardware:** the rig is a MacBook Pro M1 Pro (32 GB) and the primary is an M5 Pro
-  (48 GB). Apple silicon on both, so arm64 emulator images run natively and iOS is
+- **Hardware:** Apple silicon on both Macs, so arm64 emulator images run natively and iOS is
   possible on the rig.
 - **Link:** a Thunderbolt Bridge carrying plain IP. LAN later on the same code path.
   Rejected: a custom Thunderbolt protocol (no gain, and it locks out LAN).

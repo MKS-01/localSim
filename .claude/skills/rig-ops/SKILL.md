@@ -1,6 +1,6 @@
 ---
 name: rig-ops
-description: Working with the two Macs (Mac M5 Pro, rig M1 Pro over a Thunderbolt Bridge): reaching the rig, what mml rig setup automates versus the manual once-only steps, deploying mmld, and macOS traps (openrsync, sleep, the _mml user). Use before running anything on the rig, provisioning it, or debugging the link.
+description: Working with the two Macs (yours and the rig, joined by a Thunderbolt Bridge): reaching the rig, what mml rig setup automates versus the manual once-only steps, deploying mmld, and macOS traps (openrsync, sleep, the _mml user). Use before running anything on the rig, provisioning it, or debugging the link.
 ---
 
 # Rig operations
@@ -90,8 +90,8 @@ its `Include` line out of `~/.ssh/config` only after `mml pair` has written the 
   path.
 - Builds and emulators run as `_mml`, never as the owner or root. A command that needs
   the owner's keychain or home folder is a design bug.
-- A real phone's trust is `_mml`'s adb key (`~_mml/.android/adbkey`). The phone with the
-  broken screen can't accept a new prompt, so never delete that folder or run adb as a
+- A real phone's trust is `_mml`'s adb key (`~_mml/.android/adbkey`). A phone whose
+  screen can't be used can't accept a new prompt, so never delete that folder or run adb as a
   different user against it.
 - Emulator adb has no authentication: never expose its port on a network interface.
 - Keep emulator boots and cold Gradle builds to the minimum; they are slow on the rig too.

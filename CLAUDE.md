@@ -12,10 +12,10 @@ list's one home; what is still to come is in its "Roadmap" and `docs/PLAN.md`. T
 
 ## Machines
 
-| Role    | Machine                   | Runs                                                               |
-| ------- | ------------------------- | ------------------------------------------------------------------ |
-| Mac     | M5 Pro, 48 GB             | `mml` CLI, the browser viewer, the user's dev server (Metro etc.)  |
-| Rig     | MacBook Pro M1 Pro, 32 GB | `mmld`, emulators, simulators, builds                              |
+| Role | Machine                   | Runs                                                              |
+| ---- | ------------------------- | ----------------------------------------------------------------- |
+| Mac  | The Mac you work on       | `mml` CLI, the browser viewer, the user's dev server (Metro etc.) |
+| Rig  | A spare Apple silicon Mac | `mmld`, emulators, simulators, builds                             |
 
 - Link: Thunderbolt 4 or newer only (Thunderbolt Bridge, plain IP). Don't recommend Ethernet, or
   tune for Wi-Fi: it is an experiment, too laggy to work on. The local network is an opt-in
