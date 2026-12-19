@@ -4,9 +4,9 @@
 
 <h1 align="center">mac-mobile-lab</h1>
 
-<h3 align="center">Turn a spare Mac into your emulator, simulator and build machine.</h3>
+<h3 align="center">Your emulators are eating your Mac. Run them on the spare one.</h3>
 
-<p align="center">Android emulators, real Android phones and iOS simulators, driven live from a browser tab · Any mobile framework</p>
+<p align="center">Android emulators, real Android phones and iOS simulators on a second Mac,<br>live in a browser tab on yours.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/status-pre--alpha-0a0a0a?style=flat-square" alt="Pre-alpha">
@@ -16,146 +16,100 @@
 </p>
 
 <p align="center">
-  <a href="#what-it-does">What it does</a> ·
+  <a href="#why-use-it">Why use it</a> ·
   <a href="#get-started">Get started</a> ·
-  <a href="#commands">Commands</a> ·
-  <a href="#the-dashboard">Dashboard</a> ·
-  <a href="#a-second-mac-over-wi-fi-experiment">Wi-Fi experiment</a> ·
-  <a href="#security">Security</a> ·
-  <a href="docs/PLAN.md">Plan</a> ·
-  <a href="docs/PROTOCOL.md">Protocol</a>
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#security">Security</a>
 </p>
+
+## Why use it
+
+One iOS simulator can hold 8 to 12 GB of memory. Add an Android emulator, an IDE and a build, and
+the laptop you work on slows to a crawl. Meanwhile, your old Mac sits in a drawer.
+
+Plug it in. It runs the devices, and you use them from Chrome.
+
+- **Get your Mac back.** The memory, the heat and the fan noise move to the other machine.
+- **Every device in one tab.** Switch between emulators, simulators and an Android phone on
+  USB. Tap, type, rotate, record, take screenshots and read logs.
+- **Keep your workflow.** Build the way you do now, then drop the `.apk` or zipped `.app` on the
+  page to install it. React Native, Flutter, Kotlin, Swift: it doesn't care which.
+- **Your hardware, your desk.** No cloud, no account, no per-minute bill. One Thunderbolt cable,
+  about 1 ms between the two Macs.
+- **It knows its limits.** The spare Mac knows how many devices fit in its memory, and refuses to
+  start one too many.
+
+## Get started
+
+You need two Apple silicon Macs, a Thunderbolt 4 (or newer) cable and [Bun](https://bun.sh) on
+both. For iOS simulators, the spare Mac also needs Xcode.
+
+**1. On both Macs**, install it. On the spare one, also turn on Remote Login (System Settings ›
+General › Sharing).
+
+```bash
+git clone https://github.com/MKS-01/mac-mobile-lab && cd mac-mobile-lab
+make install
+```
+
+**2. Pair them.** Your Mac shows 6 digits; type them on the spare one.
+
+```bash
+mml pair --on-rig                   # on the spare Mac
+mml pair                            # on your Mac
+```
+
+**3. From your Mac**, set it up and open the dashboard.
+
+```bash
+mml rig setup                       # installs what the spare Mac needs
+mml rig deploy --source emulator    # starts it
+mml open                            # opens the dashboard
+```
+
+Stuck? `mml doctor` says what is missing, and `mml` on its own opens a menu of every command.
+
+## How it works
+
+The spare Mac is called **the rig**. It runs the devices and sends their screens to your browser as
+video; your taps and keys go back the other way.
 
 <p align="center">
   <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The Thunderbolt Mac and the Wi-Fi Mac each run a browser tab and an mml proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches mmld on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi as an experiment, found with mml scan. mmld runs as _mml, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators, a real phone on USB and iOS simulators, shows activity from macmon, and guards memory.">
 </p>
 
-```bash
-mml        # a menu: pair, doctor, rig setup, scan, pin, rig deploy, open
-```
+<details>
+<summary><b>Share one rig between two Macs, over Wi-Fi (experiment)</b></summary>
 
-> [!NOTE]
-> **Pre-alpha.** It runs Android emulators, USB phones and iOS simulators today. Builds are
-> not in yet, and latency and device capacity are not measured on real hardware.
+<br>
 
-## What it does
-
-Emulators and builds eat the laptop you work on. mac-mobile-lab runs them on a second Mac, the
-**rig**, and shows the screen in a browser tab on your Mac. You tap, swipe, type and read logs
-as if the device were local, and your own machine stays quiet.
-
-- **Android emulators and real phones.** A phone plugged into the rig's USB shows up as a
-  device, like an emulator.
-- **iOS simulators**, if the rig has Xcode.
-- **No framework assumptions.** The rig runs devices and shell commands, so React Native,
-  Flutter, Kotlin and Swift all look the same to it.
-- **Thunderbolt 4 or newer** between the two Macs, about 1 ms away.
-- **A rig that protects itself.** The Rigs page shows CPU, GPU, RAM and power, and the rig
-  asks before booting past what its memory holds, then refuses.
-
-## Get started
-
-You need two Apple silicon Macs, joined by Thunderbolt 4 or newer, with
-[Bun](https://bun.sh) on both.
-
-```bash
-git clone https://github.com/MKS-01/mac-mobile-lab && cd mac-mobile-lab
-make install                         # puts `mml` in ~/.local/bin
-```
-
-Do the same on the rig, and turn on Remote Login there (System Settings › General › Sharing).
-Then pair the two Macs:
-
-```bash
-mml pair --on-rig                   # on the rig: opens pairing for 2 minutes
-mml pair                            # on your Mac: shows 6 digits to type on the rig
-```
-
-That sets up Thunderbolt and SSH, so nothing needs copying by hand. Then, from your Mac:
-
-```bash
-mml doctor                          # check the rig; changes nothing
-mml rig setup                       # install what can be automated, then swap certificates
-mml rig deploy --source emulator    # start mmld on the rig
-mml open                            # open the dashboard
-```
-
-For iOS, also install Xcode on the rig and open it once. Real iPhones are not supported.
-
-`mml` on its own opens a menu of these and shows what to run next. `--rig` defaults to
-`$MML_RIG`, then `rig-alpha`, an alias in `~/.ssh/config`.
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `mml doctor` | Check the rig and change nothing |
-| `mml rig setup` | Install Homebrew, Bun, JDK, macmon, the Android SDK, scrcpy-server and the `_mml` user |
-| `mml pair [--on-rig]` | Pair the two Macs with a 6-digit code; `--on-rig` on the rig |
-| `mml pin` | Swap certificates again, for example to add an address |
-| `mml rig deploy [--source emulator]` | Copy the code to the rig and restart `mmld` as `_mml` |
-| `mml open` | Start the local proxy and open the dashboard in Chrome |
-
-In a terminal these show a live panel; piped or in CI they print plain text.
-
-## The dashboard
-
-**Devices** lists the rig's emulators, simulators and phones. A device stays off until you press **Boot**.
-**Open** shows its live screen with taps, keys, rotate, screenshot, record, logs and app
-actions (launch, force stop, clear data, uninstall). Drop an `.apk`, or a zipped simulator
-`.app`, on the page to install it on a running device.
-
-**Rigs** shows live load and how many devices the rig can hold (a simulator takes about 10 GB), plus the rig's link, key
-fingerprint, paired Macs and recent audit log.
-
-## A second Mac over Wi-Fi (experiment)
-
-> [!WARNING]
-> **Wi-Fi is only an experiment.** It is too slow and laggy for real work: its delay jumps
-> between 5 and 300 ms, so the picture stutters and taps land late.
-
-A rig can serve a second Mac over Wi-Fi, with the same mutual TLS. Each Mac picks its own
-device; on a shared one the Mac on Thunderbolt drives and the other watches, shown as VIEW ONLY.
+A second Mac can join over Wi-Fi and use its own device. Expect lag: the delay jumps between 5 and
+300 ms, so Thunderbolt is the way to do real work.
 
 ```bash
 mml pin --lan                                 # on your Mac
 mml pair --on-rig --lan                       # on the rig
 mml pair --lan --as mac-bravo                 # on the second Mac
-mml rig deploy --lan --source emulator        # on your Mac: restarts mmld, which lets it in
+mml rig deploy --lan --source emulator        # on your Mac
 mml open                                      # on the second Mac
 ```
 
+</details>
+
 ## Security
 
-A shell recipe on the rig is a shell on the rig, so access is tight. Each control has a test
-that proves the refusal.
+Only Macs you pair can connect, and pairing takes someone at both keyboards.
 
-- Mutual TLS 1.3 with keys pinned on both Macs. The one listener without a pinned key is
-  pairing: opened by hand at the rig, for 2 minutes and 3 tries, and it grants nothing until the
-  6 digits your Mac shows are typed there.
-- `mmld` listens on the Thunderbolt address only, unless you opt in to the Wi-Fi experiment with
-  `--lan`; never on every interface.
-- The browser never holds the rig's keys: it talks to a local proxy that checks Host and
-  Origin.
-- Emulators, simulators and `mmld` run as the unprivileged `_mml` user. Every message is schema-checked
-  with size limits.
-- Device actions go to an audit log that names which Mac asked.
+- Everything between the Macs is encrypted, with each Mac's key pinned on the other (mutual TLS 1.3).
+- The rig listens on the Thunderbolt link only, unless you turn on Wi-Fi yourself.
+- Devices run as a separate user with no admin rights, and device actions are logged.
 
-The full list is in [docs/PLAN.md](docs/PLAN.md) and the wire contract in
-[docs/PROTOCOL.md](docs/PROTOCOL.md).
+The details are in the [protocol](docs/PROTOCOL.md) and the [decision log](docs/PLAN.md).
 
-## Develop
+## Contributing
 
-```bash
-make setup   # bun install
-make check   # type-check every workspace + Biome
-make test    # bun test
-make helper  # the Swift helper for iOS simulators
-```
-
-Issues and pull requests are welcome. Use Bun, not npm, and run `make check` and `make test`
-first.
+Issues and pull requests are welcome. Run `make check` and `make test` first, and use Bun, not npm.
 
 ## License
 
-Open source under the [Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE)

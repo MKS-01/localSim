@@ -13,7 +13,8 @@ for this repo; use that one's sweep only where this is silent.
 
 | Fact | Home | Never also in |
 | --- | --- | --- |
-| What it does, how to run it, commands and flags, what a user sees | `README.md` | CLAUDE.md |
+| Why use it and how to get running | `README.md` | CLAUDE.md |
+| Every command and flag | `COMMANDS` in `apps/cli/src/ui/home.tsx` (shown by `mml --help`) | README, beyond the setup steps |
 | Build and verify commands, traps, invariants, the file map | `CLAUDE.md` | README |
 | A wire message, route, field, size limit or version rule | `docs/PROTOCOL.md`, in the same commit as the code | README |
 | Why, what was rejected, what supersedes what | `docs/PLAN.md` (dated, newest first) | README, CLAUDE.md |
@@ -27,20 +28,20 @@ once the user says they checked it on hardware.
 
 ## README style
 
-Same shape as the sibling repos (duskread, appscreenmap, mac-mlx-cluster), in this order:
+The README is a pitch (the user's call, 2026-12-20): it says why someone would use this, then gets
+them running. Reference detail lives elsewhere. In this order:
 
-1. Centred mark, `h1`, one-line `h3` tagline, one sub-line, badge row, nav row, the diagram,
-   one command in a code block, a short `[!NOTE]` with the status and what is not in yet.
-2. **What it does**: open with the problem in two sentences, then italic question bullets with
-   plain answers. No feature inventory here.
-3. **Get started**: requirements in one line, then numbered steps that can be pasted.
-4. **Commands**: one table, the same rows and flags as `COMMANDS` in
-   `apps/cli/src/ui/home.tsx`.
-5. **The dashboard**, then one section per mode of use (without Thunderbolt, two Macs), then
-   **Security**, **Develop**, **License**.
+1. Centred mark, `h1`, a tagline that names the problem, one sub-line, badge row, nav row. No
+   status note: the pre-alpha badge carries it.
+2. **Why use it**: the problem in two or three sentences, then up to five benefits, each a bold
+   promise and a plain line on how it is kept.
+3. **Get started**: requirements, then three numbered steps that can be pasted. No command table:
+   `mml --help` and the menu list them, from `COMMANDS` in `apps/cli/src/ui/home.tsx`.
+4. **How it works**: two sentences and the diagram. Experiments go in a `<details>`.
+5. **Security** in three bullets, **Contributing**, **License**.
 
-Voice: short sentences, second person, no marketing words, no emoji. A section is a few
-paragraphs or one list, not both. Tables are for commands and tools.
+Voice: short sentences, second person, confident, no emoji. Pitch only what works today: every number
+is measured and in `docs/PLAN.md`, and a feature that isn't built (builds, for now) isn't promised.
 
 ## When something changes
 

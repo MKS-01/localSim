@@ -7,8 +7,8 @@ canvas (brief, architecture, wireframes) is at
 https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa.
 
 Status: **M0 in progress.** The emulator streams from the rig to Chrome and can be
-driven from it. What works today is listed in `README.md` ("What works today"), which is that
-list's one home; what is still to come is in its "Roadmap" and `docs/PLAN.md`. The full stack table is in `docs/PLAN.md`.
+driven from it. `README.md` is the pitch and the setup steps; what is still to come (the roadmap)
+and the full stack table are in `docs/PLAN.md`.
 
 ## Machines
 
