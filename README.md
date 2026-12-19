@@ -4,9 +4,9 @@
 
 <h1 align="center">mac-mobile-lab</h1>
 
-<h3 align="center">Your emulators are eating your Mac. Run them on the spare one.</h3>
+<h3 align="center">Turn a spare Mac into your mobile device lab.</h3>
 
-<p align="center">Android emulators, real Android phones and iOS simulators on a second Mac,<br>live in a browser tab on yours.</p>
+<p align="center">Run Android emulators, Android phones and iOS simulators on it, and use them from your browser.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/status-pre--alpha-0a0a0a?style=flat-square" alt="Pre-alpha">
@@ -16,28 +16,24 @@
 </p>
 
 <p align="center">
-  <a href="#why-use-it">Why use it</a> ·
+  <a href="#what-it-does">What it does</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#security">Security</a>
 </p>
 
-## Why use it
+## What it does
 
-One iOS simulator can hold 8 to 12 GB of memory. Add an Android emulator, an IDE and a build, and
-the laptop you work on slows to a crawl. Meanwhile, your old Mac sits in a drawer.
+Emulators and simulators take a lot of memory: a single iOS simulator can hold 8 to 12 GB.
+mac-mobile-lab moves them to a second Mac and shows their screens in a browser tab on yours.
 
-Plug it in. It runs the devices, and you use them from Chrome.
-
-- **Get your Mac back.** The memory, the heat and the fan noise move to the other machine.
-- **Every device in one tab.** Switch between emulators, simulators and an Android phone on
+- **Frees up your Mac.** Devices use the other machine's memory and CPU.
+- **All your devices in one place.** Switch between emulators, simulators and an Android phone on
   USB. Tap, type, rotate, record, take screenshots and read logs.
-- **Keep your workflow.** Build the way you do now, then drop the `.apk` or zipped `.app` on the
-  page to install it. React Native, Flutter, Kotlin, Swift: it doesn't care which.
-- **Your hardware, your desk.** No cloud, no account, no per-minute bill. One Thunderbolt cable,
-  about 1 ms between the two Macs.
-- **It knows its limits.** The spare Mac knows how many devices fit in its memory, and refuses to
-  start one too many.
+- **Works with any framework.** Build as you do now, then drop the `.apk` or zipped `.app` on the
+  page to install it.
+- **Stays local.** No cloud and no account. The two Macs talk over Thunderbolt, about 1 ms apart.
+- **Watches its memory.** It shows how many devices fit, and refuses to start one too many.
 
 ## Get started
 

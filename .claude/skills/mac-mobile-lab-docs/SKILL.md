@@ -28,19 +28,19 @@ once the user says they checked it on hardware.
 
 ## README style
 
-The README is a pitch (the user's call, 2026-12-20): it says why someone would use this, then gets
-them running. Reference detail lives elsewhere. In this order:
+The README says why someone would use this, then gets them running (the user's call, 2026-12-20). Reference detail lives elsewhere. In this order:
 
-1. Centred mark, `h1`, a tagline that names the problem, one sub-line, badge row, nav row. No
+1. Centred mark, `h1`, a tagline that says plainly what it does, one sub-line, badge row, nav row. No
    status note: the pre-alpha badge carries it.
-2. **Why use it**: the problem in two or three sentences, then up to five benefits, each a bold
-   promise and a plain line on how it is kept.
+2. **What it does**: the problem in two or three sentences, then up to five benefits, each a few
+   bold words and a plain line.
 3. **Get started**: requirements, then three numbered steps that can be pasted. No command table:
    `mml --help` and the menu list them, from `COMMANDS` in `apps/cli/src/ui/home.tsx`.
 4. **How it works**: two sentences and the diagram. Experiments go in a `<details>`.
 5. **Security** in three bullets, **Contributing**, **License**.
 
-Voice: short sentences, second person, confident, no emoji. Pitch only what works today: every number
+Voice: short, plain sentences, no slogans, jokes or drama (the user found those cringe), no emoji.
+Claim only what works today: every number
 is measured and in `docs/PLAN.md`, and a feature that isn't built (builds, for now) isn't promised.
 
 ## When something changes
