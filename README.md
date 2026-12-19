@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/mac-mobile-lab-mark.svg" alt="mac-mobile-lab" width="96" height="96">
+  <img src="apps/viewer/src/icon.svg" alt="mac-mobile-lab" width="96" height="96">
 </p>
 
 <h1 align="center">mac-mobile-lab</h1>

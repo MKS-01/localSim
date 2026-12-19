@@ -28,6 +28,13 @@ hex values in its theme file. A token changes in both places in one commit.
 - Selected state: `--accent-08` background plus an `--accent` border and text.
 - Text contrast is at least 4.5:1 on `--bg`; `--dim` is the floor for small grey text.
 
+## Icon
+
+A phone in a viewfinder: `apps/viewer/src/icon.svg`, the one file behind the README, the dashboard
+header, its loading screen and its browser tab. `docs/media/how-it-works.svg` holds a copy, since
+GitHub won't load one SVG from another: change both together. It stays blue and white; never
+recolour it green, which means Android.
+
 ## Type, shape, motion
 
 IBM Plex Mono for body text, Martian Mono for display and wordmark. `--radius` is 8px

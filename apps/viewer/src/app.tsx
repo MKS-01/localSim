@@ -953,7 +953,10 @@ function Header() {
   return (
     <header className={styles.header}>
       <span className={styles.wordmark}>
-        LOCAL<span className={styles.wordmarkAccent}>SIM</span>
+        <img src="/icon.svg" alt="" width={24} height={24} />
+        <span>
+          mac-mobile-<span className={styles.wordmarkAccent}>lab</span>
+        </span>
       </span>
       <nav aria-label="Main" className={styles.nav}>
         {PAGES.map(([id, label]) => (

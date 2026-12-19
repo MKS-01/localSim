@@ -21,6 +21,10 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
   the user disliked them); mac-device-lab ("device" could be any hardware); sparemac and simcast
   (existing products do something close).
 
+- **The icon is a phone in a viewfinder** (the user's pick from six on canvas board 19): the
+  device's screen, live in your browser. One file, `apps/viewer/src/icon.svg`, used by the README
+  and the dashboard. The rules are in the design-system skill.
+
 ### Not yet
 
 - The move has not been run on the rig.

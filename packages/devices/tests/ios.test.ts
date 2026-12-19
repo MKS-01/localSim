@@ -47,10 +47,10 @@ describe("simulators", () => {
   });
 
   test("refuses values that could reach past simctl's argument", () => {
-    expect(simAppArgs("stop", UDID, "dev.local-sim.App")).toEqual([
+    expect(simAppArgs("stop", UDID, "dev.my-app.App")).toEqual([
       "terminate",
       UDID,
-      "dev.local-sim.App",
+      "dev.my-app.App",
     ]);
     expect(simAppArgs("launch", UDID, "--console.x")).toBeNull();
     expect(simAppArgs("launch", UDID, "a.b; id")).toBeNull();

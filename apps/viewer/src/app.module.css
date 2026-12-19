@@ -20,6 +20,10 @@
 }
 
 .wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
