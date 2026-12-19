@@ -3,6 +3,26 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-20 · Devices page: a bench for what is running
+
+### Decided
+
+- **Running devices are cards on top; every device is a compact row below**, grouped as Android,
+  iPhone and iPad (the user's pick from canvas boards 20 to 22). A rig with 14 devices showed 14
+  equal cards and 14 Boot buttons. The room meter moved to the header of the bench, and the
+  install bar stays at the bottom of the window and takes a drop anywhere on the page.
+- Rejected for now: one table with a side rail, and a device list with a detail pane (scales
+  furthest, but booting takes an extra click).
+- **Running devices are one row that scrolls sideways past four**, in the order they were booted,
+  so a boot never moves the list or a button under the cursor. Supersedes the wrapping grid.
+- **One install at a time:** the whole page takes a drop, so a drop during an upload is ignored.
+- **The user checked the layout on the rig**, before the fixes from the design review.
+
+### Not yet
+
+- The review fixes were checked against a fake rig only.
+- Installing a real build from the new bar has not been checked.
+
 ## 2026-12-20 · The rig moved to the new name, paired with a code
 
 - **Done on hardware** (the user ran the pairing and sudo steps): `mml pair` on a rig that

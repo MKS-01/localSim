@@ -72,46 +72,6 @@
   gap: 10px;
 }
 
-.cardOn {
-  background: var(--accent-08);
-  border-color: var(--accent-50);
-}
-
-.cardMore {
-  background: none;
-  border-style: dashed;
-  color: var(--dim);
-  align-items: flex-start;
-  justify-content: center;
-}
-
-.cardRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.cardRow b {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.cardSub {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-
-.cardActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
-
 .tagAndroid,
 .tagIos {
   font-size: 11px;
@@ -228,6 +188,17 @@
   transition:
     border-color 150ms var(--ease-out),
     background-color 150ms var(--ease-out);
+}
+
+.dropSlim {
+  padding: 10px 16px;
+  font-size: 12px;
+}
+
+.dropTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .dropOn {
@@ -773,6 +744,7 @@
 
 .flowFoot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -835,12 +807,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.glanceRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
 }
 
 .linkBtn {

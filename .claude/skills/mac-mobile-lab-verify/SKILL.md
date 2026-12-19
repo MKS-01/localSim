@@ -23,6 +23,9 @@ reason). Never imply a skipped tier passed.
    see. Each Mac opens a different device and both stay live; both opening the same device
    shows VIEW ONLY on the network Mac; `mml pin` on a third Mac is refused; the audit log
    names who booted what (`by`). Never claim it works without the second Mac.
+   To screenshot or click through the viewer without the rig (a fake API behind
+   `apps/cli/src/viewer-assets.ts`), use Playwright's `chrome-headless-shell`: the installed
+   Chrome, headless, quits on its own after about 40 s.
 5. **Latency:** for any change on the stream path, the user measures glass-to-glass
    before and after (stopwatch overlay + slow-motion phone video). Report both numbers;
    never estimate them.

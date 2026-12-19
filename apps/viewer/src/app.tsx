@@ -16,7 +16,8 @@ import {
 } from "./icons.tsx";
 import { Splitter, usePanelWidths } from "./panels.tsx";
 import { Spinner, StatusIcon, type StatusKind } from "./screens/art.tsx";
-import { DevicesScreen, openDevice } from "./screens/devices.tsx";
+import { DevicesScreen } from "./screens/devices.tsx";
+import { openDevice } from "./screens/open.ts";
 import { ScreenSkeleton } from "./screens/progress.tsx";
 import { RigsScreen } from "./screens/rigs.tsx";
 import { type Page, type PanelTab, useViewer } from "./store.ts";

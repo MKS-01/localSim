@@ -1,224 +1,18 @@
-import type { Device } from "@mml/protocol";
-import { useEffect, useRef, useState } from "react";
-import { type DeviceAction, deviceAction, installBuild, MAX_BUILD_BYTES } from "../api.ts";
-import { ApkIcon, InstallIcon, PlayIcon, RefreshIcon, StopIcon, UploadIcon } from "../icons.tsx";
+import type { Activity, Device, RigStatus } from "@mml/protocol";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getActivity, getRig, installBuild, MAX_BUILD_BYTES, usePoll } from "../api.ts";
+import { ApkIcon, InstallIcon, PlayIcon, RefreshIcon, UploadIcon } from "../icons.tsx";
 import { useViewer } from "../store.ts";
-import { sendControl } from "../stream/control.ts";
-import { EmptyDeviceArt, Spinner, StatusIcon, type StatusKind } from "./art.tsx";
+import { EmptyDeviceArt, Spinner, StatusIcon } from "./art.tsx";
+import b from "./bench.module.css";
+import { Bench } from "./bench.tsx";
 import { RigOffline } from "./offline.tsx";
-import { RigGlance } from "./overview.tsx";
+import { openDevice } from "./open.ts";
+import { RecentActivity } from "./overview.tsx";
 import { Bar, DevicesSkeleton, Stripe } from "./progress.tsx";
 import s from "./screens.module.css";
 
 import { SetupGuide } from "./setup.tsx";
-
-const STATE: Record<Device["state"], { icon: StatusKind; label: string; tone: string }> = {
-  off: { icon: "off", label: "off", tone: s.dim ?? "" },
-  booting: { icon: "busy", label: "booting", tone: s.dim ?? "" },
-  running: { icon: "ok", label: "running", tone: s.ok ?? "" },
-  stopping: { icon: "busy", label: "stopping", tone: s.dim ?? "" },
-};
-
-const notify = (ok: boolean, text: string) =>
-  useViewer.getState().setNotice(ok ? "info" : "error", text);
-
-/**
- * Shows a running device on this Mac's own stream, then opens its screen. The rig says
- * so with a notice if it can't; the page shows it at once and is put back if so.
- */
-export async function openDevice(avd: string) {
-  if (sendControl({ type: "select", avd })) {
-    useViewer.getState().setShown(avd);
-  } else {
-    // The stream has not started yet: the older way, which shows it on every viewer.
-    const r = await deviceAction(avd, "select");
-    if (!r.ok) return notify(false, r.text);
-  }
-  useViewer.getState().setView("device");
-}
-
-/** When each boot or stop started, so a card remounted by navigation keeps its clock. */
-const startedAt = new Map<string, number>();
-/** mmld gives up on a boot after this long (packages/devices bootTimeoutMs). */
-const BOOT_LIMIT_S = 180;
-
-const isIos = (d: Device) => d.platform === "ios";
-const kindWord = (d: Device) => (isIos(d) ? "simulator" : "emulator");
-
-function bootPhase(d: Device, s: number): string {
-  if (s < 8) return `Starting the ${kindWord(d)}`;
-  if (s < 45) return `${isIos(d) ? "iOS" : "Android"} is booting`;
-  if (s < 120) return "Still booting: a first boot can take two minutes";
-  return `Taking longer than usual. mmld stops trying at ${BOOT_LIMIT_S / 60} minutes`;
-}
-
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-
-/** Seconds since this device's boot or stop began, ticking while it is in progress. */
-function useElapsed(avd: string, active: boolean): number {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!active) {
-      startedAt.delete(avd);
-      return;
-    }
-    if (!startedAt.has(avd)) startedAt.set(avd, Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [avd, active]);
-  const from = startedAt.get(avd);
-  return from === undefined ? 0 : Math.max(0, Math.round((now - from) / 1000));
-}
-
-function Progress({ d }: { d: Device }) {
-  const booting = d.state === "booting";
-  const secs = useElapsed(d.avd, true);
-  return (
-    <div className={s.progress}>
-      <div className={s.progressRow}>
-        <Spinner />
-        <span role="status">{booting ? bootPhase(d, secs) : `Stopping the ${kindWord(d)}`}</span>
-        <span className={s.progressTime} aria-hidden="true">
-          {clock(secs)}
-        </span>
-      </div>
-      <Stripe />
-      {booting && (
-        <p className={s.hint}>
-          Open appears here when {isIos(d) ? "iOS" : "Android"} is up. You can leave this page.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
-  const [busy, setBusy] = useState<DeviceAction | "open" | null>(null);
-  const usb = d.kind === "usb";
-  // A phone is "connected" or not: it has no boot to wait for.
-  const st = usb
-    ? d.state === "running"
-      ? { ...STATE.running, label: "connected" }
-      : { ...STATE.off, label: "unavailable" }
-    : STATE[d.state];
-  // mmld asks before a boot past comfortable: the question waits here for a yes or no.
-  const [ask, setAsk] = useState<string | null>(null);
-  const act = async (action: DeviceAction, confirm = false) => {
-    setBusy(action);
-    setAsk(null);
-    if (action === "boot" || action === "stop") startedAt.set(d.avd, Date.now());
-    const r = await deviceAction(d.avd, action, confirm);
-    setBusy(null);
-    if (!r.ok) {
-      startedAt.delete(d.avd);
-      if (r.confirm) setAsk(r.text);
-      else notify(false, r.text);
-    }
-    refresh();
-  };
-  const open = async () => {
-    setBusy("open");
-    await openDevice(d.avd);
-    setBusy(null);
-  };
-
-  // Say what a boot came to, once, when the state moves on from booting.
-  const prev = useRef(d.state);
-  useEffect(() => {
-    if (prev.current === "booting" && d.state === "running") {
-      notify(true, `${d.name} is up. Press Open to see its screen.`);
-    } else if (prev.current === "booting" && d.state === "off") {
-      notify(
-        false,
-        `${d.name} did not finish booting, so mmld stopped it. Try Boot again; if it fails twice, run mml doctor.`,
-      );
-    }
-    prev.current = d.state;
-  }, [d.state, d.name]);
-
-  const running = d.state === "running";
-  const inProgress = d.state === "booting" || d.state === "stopping" || busy === "boot";
-  return (
-    <li className={`${s.card} ${running ? s.cardOn : ""}`}>
-      <div className={s.cardRow}>
-        <b>{d.name}</b>
-        <span className={st.tone}>
-          <StatusIcon kind={st.icon} /> {st.label}
-        </span>
-      </div>
-      <div className={s.cardSub}>
-        {isIos(d) ? (
-          <span className={s.tagIos}>iOS</span>
-        ) : (
-          <span className={s.tagAndroid}>ANDROID</span>
-        )}
-        {usb && <span className={s.tagPlain}>USB PHONE</span>}
-        {d.postures && <span className={s.tagPlain}>FOLDABLE</span>}
-        {[d.os ?? (d.api ? `API ${d.api}` : null), d.abi].filter(Boolean).join(" · ") || d.avd}
-      </div>
-      <div className={s.cardActions}>
-        {running && (
-          <>
-            <button type="button" className={s.primary} disabled={busy !== null} onClick={open}>
-              {busy === "open" ? (
-                <>
-                  <Spinner /> Opening…
-                </>
-              ) : (
-                "Open"
-              )}
-            </button>
-            {!usb && (
-              <button
-                type="button"
-                className={`${s.button} ${s.btnBusy}`}
-                disabled={busy !== null}
-                onClick={() => act("stop")}
-              >
-                {busy === "stop" ? (
-                  <>
-                    <Spinner /> Stopping…
-                  </>
-                ) : (
-                  <>
-                    <StopIcon /> Stop
-                  </>
-                )}
-              </button>
-            )}
-          </>
-        )}
-        {usb && d.state === "off" && <p className={s.hint}>{d.detail ?? "Not available."}</p>}
-        {!usb && d.state === "off" && busy !== "boot" && (
-          <button
-            type="button"
-            className={`${s.buttonAccent} ${s.btnBusy}`}
-            disabled={busy !== null}
-            onClick={() => act("boot")}
-          >
-            <PlayIcon /> Boot
-          </button>
-        )}
-        {ask && (
-          <div className={s.confirm}>
-            <span>{ask}</span>
-            <span>
-              <button type="button" className={s.buttonAccent} onClick={() => act("boot", true)}>
-                Boot anyway
-              </button>{" "}
-              <button type="button" className={s.button} onClick={() => setAsk(null)}>
-                Cancel
-              </button>
-            </span>
-          </div>
-        )}
-        {inProgress && !running && (
-          <Progress d={busy === "boot" ? { ...d, state: "booting" } : d} />
-        )}
-      </div>
-    </li>
-  );
-}
 
 type Run = {
   name: string;
@@ -233,7 +27,15 @@ type Run = {
 const mbText = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
 
 /** Upload, install, done: each phase says where it is, and the upload has a number. */
-function InstallRun({ run, onRetry }: { run: Run; onRetry: (() => void) | null }) {
+function InstallRun({
+  run,
+  onRetry,
+  onDismiss,
+}: {
+  run: Run;
+  onRetry: (() => void) | null;
+  onDismiss: () => void;
+}) {
   const { phase } = run;
   const upload = phase === "uploading" ? "now" : "done";
   const install =
@@ -302,6 +104,9 @@ function InstallRun({ run, onRetry }: { run: Run; onRetry: (() => void) | null }
             <button type="button" className={s.primary} onClick={() => openDevice(run.avd)}>
               <PlayIcon /> Open {run.device}
             </button>
+            <button type="button" className={s.button} onClick={onDismiss}>
+              Dismiss
+            </button>
           </>
         )}
         {phase === "failed" && (
@@ -314,41 +119,13 @@ function InstallRun({ run, onRetry }: { run: Run; onRetry: (() => void) | null }
                 <RefreshIcon /> Retry
               </button>
             )}
+            <button type="button" className={s.button} onClick={onDismiss}>
+              Dismiss
+            </button>
           </>
         )}
       </div>
     </div>
-  );
-}
-
-/** Idle simulators shown before "Show more": Xcode creates a dozen. */
-const IDLE_SIMULATORS = 3;
-
-/** Every device, with the simulators nobody is using folded away. */
-function DeviceCards({ devices, refresh }: { devices: Device[]; refresh: () => void }) {
-  const [all, setAll] = useState(false);
-  const idle = devices.filter((d) => isIos(d) && d.state === "off");
-  const hidden = new Set(all ? [] : idle.slice(IDLE_SIMULATORS).map((d) => d.avd));
-  return (
-    <ul className={s.cards}>
-      {devices
-        .filter((d) => !hidden.has(d.avd))
-        .map((d) => (
-          <DeviceCard key={d.avd} d={d} refresh={refresh} />
-        ))}
-      {idle.length > IDLE_SIMULATORS && (
-        <li className={`${s.card} ${s.cardMore}`}>
-          <button
-            type="button"
-            className={s.button}
-            aria-expanded={all}
-            onClick={() => setAll((v) => !v)}
-          >
-            {all ? "Show fewer simulators" : `Show ${hidden.size} more simulators`}
-          </button>
-        </li>
-      )}
-    </ul>
   );
 }
 
@@ -370,7 +147,11 @@ function Install({ devices }: { devices: Device[] }) {
       ? (running[0]?.avd ?? "")
       : "";
 
+  const uploading = run?.phase === "uploading" || run?.phase === "installing";
+
   const pick = (f: File | undefined) => {
+    // One install at a time: the whole page takes a drop, also while one is under way.
+    if (uploading) return;
     setResult(null);
     if (!f) return;
     if (/\.aab$/i.test(f.name)) {
@@ -416,45 +197,82 @@ function Install({ devices }: { devices: Device[] }) {
       ),
     );
     setRun({ ...base, phase: r.ok ? "done" : "failed", progress: 1, text: r.text });
-    if (r.ok) setFile(null);
+    if (r.ok) setFile((now) => (now === file ? null : now));
   };
 
-  const uploading = run?.phase === "uploading" || run?.phase === "installing";
-  const note = result
-    ? `${result.text}`
-    : running.length === 0
-      ? fits
-        ? `Boot an ${fits === "ios" ? "iOS simulator" : "Android device"} first: this build installs only there.`
-        : "Boot a device first: a build installs only on a running device."
-      : "Up to 512 MB. The build goes through this Mac's mml proxy to the rig, installs as _mml, and is audited.";
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  useEffect(() => {
+    const files = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+    const over = (e: DragEvent) => {
+      if (!files(e)) return;
+      // Without this the browser opens the file and leaves the dashboard.
+      e.preventDefault();
+      setDrag(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDrag(false);
+    };
+    const drop = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      setDrag(false);
+      pickRef.current(e.dataTransfer?.files[0]);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, []);
+
+  // The focused row and the boot question must scroll clear of the bar, whatever its height.
+  const dock = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = dock.current;
+    const page = bar?.parentElement;
+    if (!bar || !page) return;
+    const watch = new ResizeObserver(() => {
+      page.style.scrollPaddingBottom = `${bar.offsetHeight}px`;
+    });
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, []);
+
+  // While a run card is up it names the file, so the bar goes back to its idle words.
+  const hint = result
+    ? result.text
+    : uploading
+      ? "One at a time: drop the next build when this one is done."
+      : file && !run
+        ? running.length === 0
+          ? `Boot ${fits === "ios" ? "an iOS simulator" : "an Android device"} first: this build installs only there.`
+          : `${mbText(file.size)} MB · pick the device, then Install. It goes through this Mac's mml proxy, installs as _mml and is audited.`
+        : running.length === 0
+          ? "Drop an .apk or a zipped .app anywhere on this page. It installs on a running device."
+          : "Drop an .apk or a zipped .app anywhere on this page.";
 
   return (
-    <section aria-labelledby="install-h" className={s.section}>
-      <h2 id="install-h" className={s.label}>
-        INSTALL A BUILD
-      </h2>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: drop is a mouse shortcut; "Choose file…" is the keyboard path */}
-      <div
-        className={`${s.drop} ${drag ? s.dropOn : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDrag(true);
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDrag(false);
-          pick(e.dataTransfer.files[0]);
-        }}
-      >
+    <section ref={dock} aria-labelledby="install-h" className={`${s.section} ${b.dock}`}>
+      {run && (
+        <InstallRun
+          run={run}
+          onRetry={file && avd ? install : null}
+          onDismiss={() => setRun(null)}
+        />
+      )}
+      <div className={`${s.drop} ${s.dropSlim} ${drag ? s.dropOn : ""}`}>
         <div className={s.dropText}>
-          <b>
-            {drag ? "Drop to add this build" : (file?.name ?? "Drop an .apk or a zipped .app here")}
-          </b>
-          <span className={s.dim}>
-            {file
-              ? `${(file.size / 1024 / 1024).toFixed(1)} MB · pick the device, then Install`
-              : "or choose a file from this Mac"}
+          <h2 id="install-h" className={s.dropTitle}>
+            {drag && !uploading
+              ? "Drop to add this build"
+              : ((run ? null : file?.name) ?? "Install a build")}
+          </h2>
+          <span role="status" className={result ? s.bad : s.dim}>
+            {result && <StatusIcon kind="bad" />} {hint}
           </span>
         </div>
         <div className={s.dropControls}>
@@ -505,13 +323,38 @@ function Install({ devices }: { devices: Device[] }) {
           </button>
         </div>
       </div>
-      {run && <InstallRun run={run} onRetry={file && avd ? install : null} />}
-      {!run && (
-        <p role="status" className={result ? s.bad : s.dim}>
-          {result && <StatusIcon kind="bad" />} {note}
-        </p>
-      )}
     </section>
+  );
+}
+
+/** The bench, the list, the install bar and what happened lately, once the rig has devices. */
+function Lab({
+  devices,
+  refresh,
+  notice,
+}: {
+  devices: Device[];
+  refresh: () => void;
+  notice: React.ReactNode;
+}) {
+  const [activity, setActivity] = useState<Activity | null>(null);
+  const [status, setStatus] = useState<RigStatus | null>(null);
+  const pollActivity = useCallback(() => getActivity().then(setActivity, () => {}), []);
+  const pollStatus = useCallback(() => getRig().then(setStatus, () => {}), []);
+  usePoll(pollActivity, 5000);
+  usePoll(pollStatus, 5000);
+  return (
+    <>
+      <Bench
+        devices={devices}
+        refresh={refresh}
+        capacity={activity?.capacity ?? null}
+        memory={status?.emulators ?? []}
+        notice={notice}
+      />
+      <Install devices={devices} />
+      <RecentActivity entries={status?.activity.slice(0, 5) ?? null} />
+    </>
   );
 }
 
@@ -562,7 +405,6 @@ export function DevicesScreen({
   const status = useViewer((st) => st.stats?.status ?? "connecting");
   const reason = useViewer((st) => st.stats?.reason ?? null);
   const devicesError = useViewer((st) => st.devicesError);
-  const running = devices?.filter((d) => d.state === "running").length ?? 0;
 
   let body: React.ReactNode;
   if (devices === null && (devicesError || status === "lost" || status === "unsupported")) {
@@ -589,40 +431,25 @@ export function DevicesScreen({
         ]}
       />
     );
-  } else {
-    body = (
-      <>
-        <DeviceCards devices={devices} refresh={refresh} />
-        <p className={s.dim}>
-          Nothing starts on its own: each device stays off until you boot it. Boot and Stop run on
-          the rig as _mml and are written to its audit log.
-        </p>
-        <Install devices={devices} />
-        <RigGlance />
-      </>
+  }
+
+  if (devices && devices.length > 0) {
+    return (
+      <main className={s.page}>
+        <Lab devices={devices} refresh={refresh} notice={notice} />
+      </main>
     );
   }
 
   return (
     <main className={s.page}>
-      <div className={s.titleRow}>
-        <h1 className={s.label}>DEVICES ON {rig.toUpperCase()}</h1>
-        {devices && devices.length > 0 && (
-          <span className={s.dim}>
-            {devices.length} {devices.length === 1 ? "device" : "devices"} · {running} running
-          </span>
-        )}
-      </div>
+      <h1 className={s.label}>DEVICES ON {rig.toUpperCase()}</h1>
       {notice}
-      {devices && devices.length > 0 ? (
-        body
-      ) : (
-        // Not set up yet: the state on the left, the whole way there on the right.
-        <div className={s.split}>
-          {body}
-          <SetupGuide seen={{ linked: devices !== null, hasDevices: false, hasRunning: false }} />
-        </div>
-      )}
+      {/* Not set up yet: the state on the left, the whole way there on the right. */}
+      <div className={s.split}>
+        {body}
+        <SetupGuide seen={{ linked: devices !== null, hasDevices: false, hasRunning: false }} />
+      </div>
     </main>
   );
 }

@@ -1,0 +1,299 @@
+/* The Devices page: running devices as cards, every device as a compact row. Tokens only. */
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* Holds a two-line notice without growing, so a message never moves the cards. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 40px;
+}
+
+/* Between the heading and the meter, so an empty notice costs no height. */
+.notice {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.blocks {
+  display: flex;
+  gap: 3px;
+}
+
+.block,
+.blockOn,
+.blockOver {
+  width: 18px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  border: 1px solid var(--dim);
+}
+
+.blockOn {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+/* Past comfortable: it fits, but not with a build beside it. */
+.blockOver {
+  border-color: var(--warning);
+}
+
+.slots,
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* One row, a quarter each, scrolling sideways past four: the list below never moves. */
+.slots {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(250px, calc((100% - 36px) / 4));
+  gap: 12px;
+  overflow-x: auto;
+}
+
+/* One height for all three, idle included: the first boot must not move the list below. */
+.slot,
+.free,
+.idle {
+  min-height: 184px;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.slot {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  justify-content: space-between;
+}
+
+.slotOn {
+  background: var(--accent-08);
+  border-color: var(--accent-50);
+}
+
+.free {
+  border: 1px dashed var(--line);
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.free b {
+  color: var(--text-2);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.slotHead {
+  display: flex;
+  gap: 14px;
+}
+
+.glyphBox {
+  width: 40px;
+  flex: none;
+  display: flex;
+  justify-content: center;
+}
+
+.glyphIos,
+.glyphAndroid {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.glyphIos {
+  stroke: var(--ios);
+}
+
+.glyphAndroid {
+  stroke: var(--android);
+}
+
+.slotFacts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.slotFacts b {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.slotSub,
+.slotState {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.slotFoot {
+  display: flex;
+  gap: 8px;
+}
+
+.open {
+  flex: 1;
+  justify-content: center;
+}
+
+.idle {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  box-sizing: border-box;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.allHead {
+  align-items: center;
+  margin-top: 8px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.chip {
+  color: var(--text-2);
+}
+
+.chipOn {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-08);
+}
+
+.search {
+  width: 220px;
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.groupHead {
+  padding: 10px 12px;
+}
+
+.row {
+  border-top: 1px solid var(--line);
+  padding: 2px 6px 2px 12px;
+}
+
+.rowMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowVersion {
+  font-size: 12px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.boot,
+.rowState {
+  flex: none;
+  min-width: 84px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.boot {
+  font-family: inherit;
+  color: var(--accent);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.boot:hover {
+  border-color: var(--accent);
+}
+
+.boot:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rowNote {
+  padding-bottom: 8px;
+}
+
+.rowAsk {
+  margin: 0 6px 8px 0;
+}
+
+/* The install bar stays in reach however long the list is. -48px cancels the page's padding. */
+.dock {
+  position: sticky;
+  bottom: -48px;
+  background: var(--bg);
+  padding: 8px 0 12px;
+}
