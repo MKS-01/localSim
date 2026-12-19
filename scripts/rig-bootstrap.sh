@@ -99,12 +99,12 @@ fi
 
 echo
 if [ "$ROLE" = "rig" ] && [ -z "$KEY" ]; then
-  echo "Rig link done. Next: mml pair --on-rig here, and mml pair on your Mac."
+  echo "Rig link done. If you ran this by hand, next: mml pair --on-rig here, then mml pair on your Mac."
 elif [ "$ROLE" = "rig" ]; then
   echo "Rig done. On your Mac, add to ~/.ssh/config:"
   echo "  Host rig-alpha"
   echo "    HostName $RIG_IP"
   echo "    User $(whoami)"
 else
-  echo "Mac done. Next: run 'mml pair' on both Macs."
+  echo "Mac link done. If you ran this by hand, next: mml pair --on-rig on the rig, then mml pair here."
 fi

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mergeAddresses } from "../src/commands/link.ts";
+import { mergeAddresses, nextStep } from "../src/commands/link.ts";
 import { hasHost, sshBlock } from "../src/commands/scan.ts";
 
 test("pinning again never drops an address the rig's certificate already names", () => {
@@ -8,6 +8,10 @@ test("pinning again never drops an address the rig's certificate already names",
   const afterNetwork = mergeAddresses("IP:10.0.0.1", ["192.168.1.20"]);
   expect(afterNetwork).toEqual(["10.0.0.1", "192.168.1.20"]);
   expect(mergeAddresses(`IP:${afterNetwork.join(",IP:")}`, afterThunderbolt)).toEqual(afterNetwork);
+  // The next-step hint keeps the network opt-in and a non-default rig, or following it fails.
+  expect(nextStep("rig deploy", "rig-bravo", true)).toBe(
+    "Next: mml rig deploy --rig rig-bravo --lan",
+  );
 });
 
 test("the rig is added to ssh config once, and a name or address cannot inject a line", () => {

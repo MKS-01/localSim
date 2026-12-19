@@ -48,10 +48,17 @@ git clone https://github.com/MKS-01/mac-mobile-lab && cd mac-mobile-lab
 make install                        # adds `mml` to ~/.local/bin
 ```
 
-**2. Pair them.** Your Mac shows 6 digits; type them on the spare one.
+**Using an AI coding agent?** After cloning, open the folder in Claude Code and say "set up my rig".
+The [setup skill](.claude/skills/mac-mobile-lab-setup/SKILL.md) has it run what it can and ask you
+for the steps that need a person: pairing, passwords and licences. With another agent, point it at
+that file.
+
+**2. Pair them.** Start on the spare Mac, then run `mml pair` on yours within 2 minutes. Yours shows
+6 digits: type them on the spare one, then confirm on yours. Run each in a
+terminal on that Mac itself, not over SSH.
 
 ```bash
-mml pair --on-rig                   # on the spare Mac
+mml pair --on-rig                   # on the spare Mac, first
 mml pair                            # on your Mac
 ```
 
@@ -59,7 +66,7 @@ mml pair                            # on your Mac
 
 ```bash
 mml rig setup                       # repeat until it says "Rig ready"
-mml rig deploy --source emulator    # starts it
+mml rig deploy                      # starts it
 mml open                            # opens the dashboard
 ```
 
@@ -90,7 +97,7 @@ A second Mac can join over Wi-Fi and use its own device. Expect lag: the delay j
 mml pin --lan                                 # on your Mac
 mml pair --on-rig --lan                       # on the rig
 mml pair --lan --as mac-bravo                 # on the second Mac
-mml rig deploy --lan --source emulator        # on your Mac
+mml rig deploy --lan                          # on your Mac
 mml open                                      # on the second Mac
 ```
 

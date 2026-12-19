@@ -3,6 +3,19 @@
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
+## 2026-12-20 · The rig moved to the new name, paired with a code
+
+- **Done on hardware** (the user ran the pairing and sudo steps): `mml pair` on a rig that
+  rejected the Mac's SSH key, the move from `_lsim` to `_mml` (adb key backed up, `.android`
+  copied), `mml rig setup`, `mml rig deploy` and the dashboard connecting.
+- **Not checked yet:** a device boot and stream, the USB phone, iOS simulators (to be created
+  again), and a new rig from start to finish. The old `_lsim` files are still on the rig.
+- **A setup skill for AI assistants** (`mac-mobile-lab-setup`, the user's ask). Pairing stays
+  with the person: the assistant never runs it.
+- **`mml rig deploy` serves the emulators by default** (the user's call): from the menu it streamed
+  the test pattern, so a new rig showed no devices. `--source test-pattern` still gives that.
+- **`pair --on-rig` has its own menu row**: the menu could only start the Mac's half.
+
 ## 2026-12-20 · Renamed from localSim to mac-mobile-lab
 
 ### Decided
@@ -27,7 +40,7 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 
 ### Not yet
 
-- The move has not been run on the rig.
+- The move had not been run on the rig (it has since: see the entry above).
 - Parts of the plan canvas still have the old name. The GitHub repo and the local folder are renamed.
 - npm, domains and trademarks were not checked. "Mac" is Apple's trademark.
 

@@ -221,10 +221,16 @@ export async function pinCommand(
           ? [`The rig's certificate changed: run mml pin on each other Mac pinned to ${rig}.`]
           : []),
         // mmld reads the pinned Macs when it starts.
-        ...(isNew ? ["Next: mml rig deploy, so mmld lets this Mac in."] : []),
+        ...(isNew ? [`${nextStep("rig deploy", rig, lan, max)}, so mmld lets this Mac in.`] : []),
       ],
     }),
   );
+}
+
+/** The hint repeats the flags that got this far: without them it fails or hits another rig. */
+export function nextStep(command: string, rig: string, lan = false, max?: number): string {
+  const other = rig === (process.env.MML_RIG ?? "rig-alpha") ? "" : ` --rig ${rig}`;
+  return `Next: mml ${command}${other}${lan ? " --lan" : ""}${max ? ` --max-macs ${max}` : ""}`;
 }
 
 /** mml rig deploy: copy the tracked source to the rig and (re)start mmld as _mml. */
@@ -338,7 +344,10 @@ export async function deployCommand(
     async () => ({
       tone: "success",
       title: "mmld is running · last log lines",
-      lines: (await must(rig, `${AS_MML} tail -3 /var/mml/mmld.log`)).trim().split("\n"),
+      lines: [
+        ...(await must(rig, `${AS_MML} tail -3 /var/mml/mmld.log`)).trim().split("\n"),
+        nextStep("open", rig),
+      ],
     }),
   );
 }

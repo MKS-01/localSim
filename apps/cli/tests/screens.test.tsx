@@ -10,6 +10,8 @@ test("each screen shows its state: menu selection, live link, and a stopped task
   const menu = (link: RigLink | null) =>
     draw(<HomeMenu rig="rig-alpha" pinned source="emulator" selected={1} link={link} frame={0} />);
   expect(menu(null)).toMatch(/› pair/);
+  // The rig's half of pairing is reachable from the menu, not only by knowing the flag.
+  expect(menu(null)).toContain("pair --on-rig");
   expect(menu(null)).toContain("(source emulator)");
   expect(menu(null)).toContain("rig-alpha ⠋ checking…");
   expect(menu({ state: "connected", rttMs: 2.6 })).toContain("rig-alpha ✓ connected · 3 ms");

@@ -29,6 +29,8 @@ function run(command: CommandName, o: Opts): Promise<number> {
   switch (command) {
     case "pair":
       return o.onRig ? pairOnRigCommand(o.rig, o.lan) : pairCommand(o.rig, o.lan, o.as);
+    case "pair --on-rig":
+      return pairOnRigCommand(o.rig, o.lan);
     case "doctor":
       return doctorCommand(o.rig);
     case "rig setup":
@@ -62,7 +64,7 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     options: {
       rig: { type: "string" },
-      source: { type: "string", default: "test-pattern" },
+      source: { type: "string", default: "emulator" },
       port: { type: "string", default: "7410" },
       lan: { type: "boolean", default: false },
       as: { type: "string" },

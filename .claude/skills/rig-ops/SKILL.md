@@ -50,7 +50,7 @@ has a matching `mml doctor` check.
 
 Never script around a macOS privacy prompt (TCC); tell the user which switch to flip.
 
-## Moving a rig set up before the rename (once, not run yet)
+## Moving a rig set up before the rename (once; run on rig-alpha 2026-12-20)
 
 Before 2026-12-20 the project was localSim: user `_lsim`, home `/var/lsim`, command `lsim`. The
 user does these, in order. The adb key in `/var/lsim/.android` can't be replaced: a phone whose

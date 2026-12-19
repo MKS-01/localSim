@@ -8,8 +8,13 @@ export const COMMANDS = [
   { name: "open", args: "[--port 7410]", desc: "start the viewer and stream the rig" },
   {
     name: "pair",
-    args: "[--on-rig] [--rig <name>] [--as <name>] [--lan]",
-    desc: "pair the two Macs with a 6-digit code (--on-rig: run on the rig)",
+    args: "[--rig <name>] [--as <name>] [--lan]",
+    desc: "on your Mac: show the 6-digit pairing code",
+  },
+  {
+    name: "pair --on-rig",
+    args: "[--rig <name>] [--lan]",
+    desc: "on the rig: open pairing and type the code",
   },
   { name: "doctor", args: "[--rig <ssh-alias>]", desc: "check the rig, change nothing" },
   { name: "rig setup", args: "[--rig <ssh-alias>]", desc: "install what can be automated" },
@@ -25,12 +30,21 @@ export const COMMANDS = [
   },
   {
     name: "rig deploy",
-    args: "[--source test-pattern|emulator] [--lan] [--max-macs <n>]",
+    args: "[--source emulator|test-pattern] [--lan] [--max-macs <n>]",
     desc: "copy mmld to the rig and start it",
   },
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number]["name"];
+
+/** A new pair of Macs, in order. Pairing starts on the rig; the rest runs on your Mac. */
+const FIRST_RUN = [
+  ["rig", "mml pair --on-rig"],
+  ["Mac", "mml pair"],
+  ["Mac", "mml rig setup (again until it says Rig ready)"],
+  ["Mac", "mml rig deploy"],
+  ["Mac", "mml open"],
+].map(([on, cmd], i) => `${i + 1}. ${on}  ${cmd}`);
 
 export function plainUsage(): string {
   const rows = COMMANDS.map((c) => `  mml ${`${c.name} ${c.args}`.padEnd(44)} ${c.desc}`);
@@ -41,7 +55,9 @@ export function plainUsage(): string {
     ...rows,
     "",
     "  --rig defaults to $MML_RIG, then rig-alpha (an alias in ~/.ssh/config).",
-    "  First time? Run mml pair --on-rig on the rig, then mml pair here.",
+    "",
+    "  First time? In this order:",
+    ...FIRST_RUN.map((step) => `    ${step}`),
   ].join("\n");
 }
 
@@ -59,9 +75,14 @@ export function Help() {
         <Text color={theme.dim}>
           --rig defaults to $MML_RIG, then rig-alpha (an ~/.ssh/config alias).
         </Text>
-        <Text color={theme.dim}>
-          First time? Run mml pair --on-rig on the rig, then mml pair here.
-        </Text>
+      </Box>
+      <Box flexDirection="column" marginTop={1}>
+        <Text color={theme.text2}>First time? In this order:</Text>
+        {FIRST_RUN.map((step) => (
+          <Text key={step} color={theme.dim}>
+            {step}
+          </Text>
+        ))}
       </Box>
     </Frame>
   );
@@ -70,7 +91,7 @@ export function Help() {
 function Row(p: { name: string; args: string; desc: string }) {
   return (
     <Box gap={1}>
-      <Box width={16} flexShrink={0}>
+      <Box width={18} flexShrink={0}>
         <Text>
           <Text color={theme.accent}>mml</Text> {p.name}
         </Text>
@@ -130,7 +151,7 @@ function linkLook(rig: string, link: RigLink | null, frame: number) {
         glyph: "!",
         color: theme.warning,
         text: "not pinned yet",
-        hint: "Run pair, then rig setup.",
+        hint: "First time? pair --on-rig on the rig, then pair here. mml --help lists the rest.",
       };
   }
 }
