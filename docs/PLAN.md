@@ -1,7 +1,31 @@
-# localSim plan
+# mac-mobile-lab plan
 
 Decision log and dated plan, newest first. Canvas with the reasoning, architecture
 and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
+
+## 2026-12-20 · Renamed from localSim to mac-mobile-lab
+
+### Decided
+
+- **The project is mac-mobile-lab** (the user's call). `localSim` undersold it: the devices are not
+  on the local Mac, and it runs emulators, phones and builds as well as simulators. The name
+  says what it is and sits beside mac-mlx-cluster. Supersedes the name in the 2026-12-16 entry.
+- **Everything is renamed, not only the title**: `mml`, `mmld`, `mml-helper`, `@mml/*`, `MML_*`,
+  `mml.toml`, `~/.mml`, the `_mml` user and `/var/mml`, `_mml._tcp`, `x-mml-from` and the pairing
+  labels. Entries below keep the old names (`lsim` is now `mml`), as history.
+- **The wire names changed inside protocol 1**, a one-time exception to additive-only while
+  nothing is released. Both Macs update together.
+- **No compatibility code for the old names.** One rig exists, so the move is a list of steps in
+  the `rig-ops` skill. `LSIM_MAX_PRIMARIES` and `LSIM_PRIMARY_IP` are dropped with it.
+- Rejected: sparerig, devicehost, farboot, tugalong and other coined names (hard to remember, or
+  the user disliked them); mac-device-lab ("device" could be any hardware); sparemac and simcast
+  (existing products do something close).
+
+### Not yet
+
+- The move has not been run on the rig.
+- The GitHub repo, the local folder and the plan canvas still have the old name.
+- npm, domains and trademarks were not checked. "Mac" is Apple's trademark.
 
 ## 2026-12-19 · Pairing with a typed code
 

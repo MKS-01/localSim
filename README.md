@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/media/mac-mobile-lab-mark.svg" alt="localSim" width="96" height="96">
+  <img src="docs/media/mac-mobile-lab-mark.svg" alt="mac-mobile-lab" width="96" height="96">
 </p>
 
-<h1 align="center">localSim</h1>
+<h1 align="center">mac-mobile-lab</h1>
 
 <h3 align="center">Turn a spare Mac into your emulator, simulator and build machine.</h3>
 
@@ -27,11 +27,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The Thunderbolt Mac and the Wi-Fi Mac each run a browser tab and an lsim proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches lsimd on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi as an experiment, found with lsim scan. lsimd runs as _lsim, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators, a real phone on USB and iOS simulators, shows activity from macmon, and guards memory.">
+  <img src="docs/media/how-it-works.svg" alt="Two Macs reach one rig. The Thunderbolt Mac and the Wi-Fi Mac each run a browser tab and an mml proxy on 127.0.0.1 that holds that Mac's key. Each proxy reaches mmld on the rig over mutual TLS with pinned keys: one over Thunderbolt 4, one over Wi-Fi as an experiment, found with mml scan. mmld runs as _mml, listens once per address, gives each Mac its own device and records which Mac acted. The rig runs Android emulators, a real phone on USB and iOS simulators, shows activity from macmon, and guards memory.">
 </p>
 
 ```bash
-lsim        # a menu: pair, doctor, rig setup, scan, pin, rig deploy, open
+mml        # a menu: pair, doctor, rig setup, scan, pin, rig deploy, open
 ```
 
 > [!NOTE]
@@ -40,7 +40,7 @@ lsim        # a menu: pair, doctor, rig setup, scan, pin, rig deploy, open
 
 ## What it does
 
-Emulators and builds eat the laptop you work on. localSim runs them on a second Mac, the
+Emulators and builds eat the laptop you work on. mac-mobile-lab runs them on a second Mac, the
 **rig**, and shows the screen in a browser tab on your Mac. You tap, swipe, type and read logs
 as if the device were local, and your own machine stays quiet.
 
@@ -59,42 +59,42 @@ You need two Apple silicon Macs, joined by Thunderbolt 4 or newer, with
 [Bun](https://bun.sh) on both.
 
 ```bash
-git clone https://github.com/MKS-01/localSim && cd localSim
-make install                         # puts `lsim` in ~/.local/bin
+git clone https://github.com/MKS-01/mac-mobile-lab && cd mac-mobile-lab
+make install                         # puts `mml` in ~/.local/bin
 ```
 
 Do the same on the rig, and turn on Remote Login there (System Settings › General › Sharing).
 Then pair the two Macs:
 
 ```bash
-lsim pair --on-rig                   # on the rig: opens pairing for 2 minutes
-lsim pair                            # on your Mac: shows 6 digits to type on the rig
+mml pair --on-rig                   # on the rig: opens pairing for 2 minutes
+mml pair                            # on your Mac: shows 6 digits to type on the rig
 ```
 
 That sets up Thunderbolt and SSH, so nothing needs copying by hand. Then, from your Mac:
 
 ```bash
-lsim doctor                          # check the rig; changes nothing
-lsim rig setup                       # install what can be automated, then swap certificates
-lsim rig deploy --source emulator    # start lsimd on the rig
-lsim open                            # open the dashboard
+mml doctor                          # check the rig; changes nothing
+mml rig setup                       # install what can be automated, then swap certificates
+mml rig deploy --source emulator    # start mmld on the rig
+mml open                            # open the dashboard
 ```
 
 For iOS, also install Xcode on the rig and open it once. Real iPhones are not supported.
 
-`lsim` on its own opens a menu of these and shows what to run next. `--rig` defaults to
-`$LSIM_RIG`, then `rig-alpha`, an alias in `~/.ssh/config`.
+`mml` on its own opens a menu of these and shows what to run next. `--rig` defaults to
+`$MML_RIG`, then `rig-alpha`, an alias in `~/.ssh/config`.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `lsim doctor` | Check the rig and change nothing |
-| `lsim rig setup` | Install Homebrew, Bun, JDK, macmon, the Android SDK, scrcpy-server and the `_lsim` user |
-| `lsim pair [--on-rig]` | Pair the two Macs with a 6-digit code; `--on-rig` on the rig |
-| `lsim pin` | Swap certificates again, for example to add an address |
-| `lsim rig deploy [--source emulator]` | Copy the code to the rig and restart `lsimd` as `_lsim` |
-| `lsim open` | Start the local proxy and open the dashboard in Chrome |
+| `mml doctor` | Check the rig and change nothing |
+| `mml rig setup` | Install Homebrew, Bun, JDK, macmon, the Android SDK, scrcpy-server and the `_mml` user |
+| `mml pair [--on-rig]` | Pair the two Macs with a 6-digit code; `--on-rig` on the rig |
+| `mml pin` | Swap certificates again, for example to add an address |
+| `mml rig deploy [--source emulator]` | Copy the code to the rig and restart `mmld` as `_mml` |
+| `mml open` | Start the local proxy and open the dashboard in Chrome |
 
 In a terminal these show a live panel; piped or in CI they print plain text.
 
@@ -118,11 +118,11 @@ A rig can serve a second Mac over Wi-Fi, with the same mutual TLS. Each Mac pick
 device; on a shared one the Mac on Thunderbolt drives and the other watches, shown as VIEW ONLY.
 
 ```bash
-lsim pin --lan                                 # on your Mac
-lsim pair --on-rig --lan                       # on the rig
-lsim pair --lan --as mac-bravo                 # on the second Mac
-lsim rig deploy --lan --source emulator        # on your Mac: restarts lsimd, which lets it in
-lsim open                                      # on the second Mac
+mml pin --lan                                 # on your Mac
+mml pair --on-rig --lan                       # on the rig
+mml pair --lan --as mac-bravo                 # on the second Mac
+mml rig deploy --lan --source emulator        # on your Mac: restarts mmld, which lets it in
+mml open                                      # on the second Mac
 ```
 
 ## Security
@@ -133,11 +133,11 @@ that proves the refusal.
 - Mutual TLS 1.3 with keys pinned on both Macs. The one listener without a pinned key is
   pairing: opened by hand at the rig, for 2 minutes and 3 tries, and it grants nothing until the
   6 digits your Mac shows are typed there.
-- `lsimd` listens on the Thunderbolt address only, unless you opt in to the Wi-Fi experiment with
+- `mmld` listens on the Thunderbolt address only, unless you opt in to the Wi-Fi experiment with
   `--lan`; never on every interface.
 - The browser never holds the rig's keys: it talks to a local proxy that checks Host and
   Origin.
-- Emulators, simulators and `lsimd` run as the unprivileged `_lsim` user. Every message is schema-checked
+- Emulators, simulators and `mmld` run as the unprivileged `_mml` user. Every message is schema-checked
   with size limits.
 - Device actions go to an audit log that names which Mac asked.
 

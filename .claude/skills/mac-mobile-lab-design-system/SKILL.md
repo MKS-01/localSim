@@ -1,9 +1,9 @@
 ---
-name: localsim-design-system
-description: localSim's tokens and visual rules (packages/design-tokens/tokens.css): Ghost dark base with the "platform pair" accent (Xcode blue UI, Android green for Android only, teal success). Use before touching any colour, type, spacing, radius or motion value in the viewer or CLI, when adding a screen, or when asked to retheme.
+name: mac-mobile-lab-design-system
+description: mac-mobile-lab's tokens and visual rules (packages/design-tokens/tokens.css): Ghost dark base with the "platform pair" accent (Xcode blue UI, Android green for Android only, teal success). Use before touching any colour, type, spacing, radius or motion value in the viewer or CLI, when adding a screen, or when asked to retheme.
 ---
 
-# localSim design system
+# mac-mobile-lab design system
 
 Ghost (dark, monospace, hairlines, 8px radius, flat) with one project-specific twist:
 the **platform pair**. The decision and the rejected accents are in `docs/PLAN.md`.

@@ -1,9 +1,9 @@
 ---
-name: localsim-docs
-description: How to keep localSim's docs true after a feature, flag, command, wire message or decision changes: which file owns which fact, the README's house style (shared with duskread, appscreenmap and mac-mlx-cluster), and the checks to run. Use after any change a user could notice, before a commit that touches behaviour, or when asked to update, review or sync the README or docs.
+name: mac-mobile-lab-docs
+description: How to keep mac-mobile-lab's docs true after a feature, flag, command, wire message or decision changes: which file owns which fact, the README's house style (shared with duskread, appscreenmap and mac-mlx-cluster), and the checks to run. Use after any change a user could notice, before a commit that touches behaviour, or when asked to update, review or sync the README or docs.
 ---
 
-# Keep localSim's docs true
+# Keep mac-mobile-lab's docs true
 
 The code is the authority, then `git log`. Never copy a fact from one doc into another:
 find it in the source and write it once, in its home. This skill wins over `/forge:sync-docs`
@@ -18,7 +18,7 @@ for this repo; use that one's sweep only where this is silent.
 | A wire message, route, field, size limit or version rule | `docs/PROTOCOL.md`, in the same commit as the code | README |
 | Why, what was rejected, what supersedes what | `docs/PLAN.md` (dated, newest first) | README, CLAUDE.md |
 | Reaching the rig, setup steps, macOS traps | `.claude/skills/rig-ops/SKILL.md` | README |
-| How to verify a change | `.claude/skills/localsim-verify/SKILL.md` | README |
+| How to verify a change | `.claude/skills/mac-mobile-lab-verify/SKILL.md` | README |
 
 A claim about the future (a roadmap, "next", "planned") goes in `docs/PLAN.md` only. The
 README says what works now, and marks anything built but not yet tried on real hardware with
