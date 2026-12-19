@@ -1,6 +1,6 @@
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
-import type { Posture } from "@localsim/protocol";
+import type { Posture } from "@mml/protocol";
 import { POSTURE_VALUE } from "./avd.ts";
 import type { FoldRegion } from "./emulator.ts";
 

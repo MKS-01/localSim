@@ -30,7 +30,7 @@ test("touches land on the folded screen, and a wide panel is not taken for a tur
 });
 
 test("lists AVD folders and skips names a command line must never see", () => {
-  const home = mkdtempSync(join(tmpdir(), "lsim-avd-"));
+  const home = mkdtempSync(join(tmpdir(), "mml-avd-"));
   for (const name of ["Pixel_8", "bad;name"]) {
     mkdirSync(join(home, ".android/avd", `${name}.avd`), { recursive: true });
   }

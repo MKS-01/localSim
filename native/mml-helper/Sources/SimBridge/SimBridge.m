@@ -42,7 +42,7 @@ static const uint32_t kDown = 1;
 static const uint32_t kUp = 2;
 
 static NSError *fail(NSString *text) {
-    return [NSError errorWithDomain:@"lsim" code:1 userInfo:@{NSLocalizedDescriptionKey : text}];
+    return [NSError errorWithDomain:@"mml" code:1 userInfo:@{NSLocalizedDescriptionKey : text}];
 }
 
 @implementation LSSimulator {
@@ -67,7 +67,7 @@ static NSError *fail(NSString *text) {
     }
     Class context = NSClassFromString(@"SimServiceContext");
     if (![context respondsToSelector:@selector(sharedServiceContextForDeveloperDir:error:)]) {
-        if (error) *error = fail(@"this Xcode's CoreSimulator is not one lsim-helper knows");
+        if (error) *error = fail(@"this Xcode's CoreSimulator is not one mml-helper knows");
         return nil;
     }
     id set = [[context sharedServiceContextForDeveloperDir:dir error:error]
@@ -103,12 +103,12 @@ static NSError *fail(NSString *text) {
     me->_key = (KeyMessage)dlsym(sk, "IndigoHIDMessageForKeyboardArbitrary");
     Class client = NSClassFromString(@"SimulatorKit.SimDeviceLegacyHIDClient");
     if (!me->_touch || !me->_button || !me->_key || !client) {
-        if (error) *error = fail(@"this Xcode's SimulatorKit is not one lsim-helper knows");
+        if (error) *error = fail(@"this Xcode's SimulatorKit is not one mml-helper knows");
         return nil;
     }
     me->_hid = [[client alloc] initWithDevice:me->_device error:error];
     if (!me->_hid) return nil;
-    me->_hidQueue = dispatch_queue_create("lsim.hid", DISPATCH_QUEUE_SERIAL);
+    me->_hidQueue = dispatch_queue_create("mml.hid", DISPATCH_QUEUE_SERIAL);
     return me;
 }
 

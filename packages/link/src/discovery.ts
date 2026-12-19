@@ -1,12 +1,12 @@
 /**
- * Finding a rig on the local network, over Bonjour (macOS's own `dns-sd`). lsimd advertises
+ * Finding a rig on the local network, over Bonjour (macOS's own `dns-sd`). mmld advertises
  * itself only with --lan, as a callsign and a port. Everything heard here comes from the
  * network and is untrusted: it is validated, handed to `dns-sd` as arguments (never a
  * shell), and only ever used to learn an address. Trust comes from the pinned keys.
  */
 
 export const SERVICE = "_lsim._tcp";
-/** Announced by `lsim pair --on-rig --lan` while pairing is open, and only then. */
+/** Announced by `mml pair --on-rig --lan` while pairing is open, and only then. */
 export const PAIR_SERVICE = "_lsim-pair._tcp";
 export type Service = typeof SERVICE | typeof PAIR_SERVICE;
 
@@ -34,7 +34,7 @@ export function parseBrowse(out: string, service: Service = SERVICE): string[] {
   return [...names].slice(0, MAX_FOUND);
 }
 
-/** The host, port and callsign from `dns-sd -L`, or null if any of them is not what lsimd sends. */
+/** The host, port and callsign from `dns-sd -L`, or null if any of them is not what mmld sends. */
 export function parseLookup(out: string): { host: string; port: number; rig: string } | null {
   const reach = /can be reached at (\S+?):(\d{1,5}) /.exec(out);
   const txt = /^ (.*)$/m.exec(out)?.[1] ?? "";

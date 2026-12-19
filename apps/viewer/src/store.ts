@@ -1,4 +1,4 @@
-import type { Device, LogLine, Posture } from "@localsim/protocol";
+import type { Device, LogLine, Posture } from "@mml/protocol";
 import { create } from "zustand";
 import type { StatsMessage } from "./stream/messages.ts";
 

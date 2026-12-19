@@ -1,5 +1,5 @@
 {
-  "name": "@localsim/link",
+  "name": "@mml/link",
   "private": true,
   "type": "module",
   "description": "Bridge detection, discovery, tunnels, remote adb",

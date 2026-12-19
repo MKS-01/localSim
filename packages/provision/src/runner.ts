@@ -39,7 +39,7 @@ export async function doctor(
         : {
             status: "failed",
             detail: c.detail,
-            error: `fix: lsim rig setup (${step.fix.describe})`,
+            error: `fix: mml rig setup (${step.fix.describe})`,
           };
     const report = { step, outcome };
     reports.push(report);

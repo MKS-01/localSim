@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { PAIR_LIMITS, type PairHello } from "@localsim/protocol";
+import { PAIR_LIMITS, type PairHello } from "@mml/protocol";
 import { openPairing, type PairingOptions, startPairing } from "../src/index.ts";
 import { testIdentities } from "../src/testing.ts";
 

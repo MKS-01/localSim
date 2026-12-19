@@ -41,7 +41,7 @@ describe("parseControl", () => {
 
 describe("Hello", () => {
   test("names the rig by callsign only", () => {
-    const ok = { protocol: 1, daemon: "lsimd", version: "0.0.0", rig: "rig-alpha" };
+    const ok = { protocol: 1, daemon: "mmld", version: "0.0.0", rig: "rig-alpha" };
     expect(Hello.safeParse(ok).success).toBe(true);
     expect(Hello.safeParse({ ...ok, rig: "Someones-MacBook-Pro.local" }).success).toBe(false);
   });
@@ -120,7 +120,7 @@ describe("device actions", () => {
     expect(ok({ type: "rotate", to: "landscape" })).toBe(true);
     expect(ok({ type: "openUrl", url: "https://example.com/a?b=c&d=1#x" })).toBe(true);
     expect(ok({ type: "openUrl", url: "movieshelf://film/nosferatu" })).toBe(true);
-    expect(ok({ type: "app", action: "launch", package: "dev.localsim.movieshelf" })).toBe(true);
+    expect(ok({ type: "app", action: "launch", package: "dev.mml.movieshelf" })).toBe(true);
     expect(ok({ type: "notice", level: "error", text: "app not installed" })).toBe(true);
   });
 
@@ -141,7 +141,7 @@ describe("device actions", () => {
   test("refuses a bad package name or unknown action", () => {
     expect(ok({ type: "app", action: "launch", package: "a; rm -rf /" })).toBe(false);
     expect(ok({ type: "app", action: "launch", package: "nodots" })).toBe(false);
-    expect(ok({ type: "app", action: "install", package: "dev.localsim.movieshelf" })).toBe(false);
+    expect(ok({ type: "app", action: "install", package: "dev.mml.movieshelf" })).toBe(false);
     expect(ok({ type: "rotate", to: "upside-down" })).toBe(false);
   });
 });

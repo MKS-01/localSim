@@ -1,5 +1,5 @@
 {
-  "name": "@localsim/design-tokens",
+  "name": "@mml/design-tokens",
   "private": true,
   "description": "Ghost tokens, platform-pair accent: the one source of colour and type for the viewer",
   "exports": {

@@ -1,9 +1,9 @@
-import type { Device, DeviceMemory, LogLine, Posture, Workload } from "@localsim/protocol";
-import type { EncodedFrame } from "@localsim/stream";
+import type { Device, DeviceMemory, LogLine, Posture, Workload } from "@mml/protocol";
+import type { EncodedFrame } from "@mml/stream";
 import type { ActionResult, AppAction } from "./android/adb.ts";
 import type { RawFrame } from "./android/emulator.ts";
 
-/** What lsimd can do to the device it is showing. */
+/** What mmld can do to the device it is showing. */
 export interface DeviceInput {
   touch(id: number, x: number, y: number, down: boolean): void;
   key(key: string): void;
@@ -19,7 +19,7 @@ export interface DeviceActions {
 
 /** One running device opened for viewing: its pictures, input, actions and log. */
 export interface DeviceSession {
-  /** Raw pictures that lsimd encodes. A device that already sends H.264 gives `video` instead. */
+  /** Raw pictures that mmld encodes. A device that already sends H.264 gives `video` instead. */
   pictures?: AsyncIterable<RawFrame>;
   video?: AsyncIterable<EncodedFrame>;
   input: DeviceInput;
@@ -29,7 +29,7 @@ export interface DeviceSession {
 }
 
 /**
- * The device port: lsimd talks to every platform through this. Nothing boots on its own;
+ * The device port: mmld talks to every platform through this. Nothing boots on its own;
  * a device runs only after boot().
  */
 export interface DeviceManager {

@@ -12,9 +12,9 @@ import { connect } from "node:net";
 import { homedir, type NetworkInterfaceInfo, networkInterfaces, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { advertise, PAIR_SERVICE, scanLan } from "@localsim/link";
-import { PAIR_LIMITS, PAIR_PORT, type PairHello, type PairOffer, SshKey } from "@localsim/protocol";
-import { identityScript, openPairing, PairingUnreachable, startPairing } from "@localsim/security";
+import { advertise, PAIR_SERVICE, scanLan } from "@mml/link";
+import { PAIR_LIMITS, PAIR_PORT, type PairHello, type PairOffer, SshKey } from "@mml/protocol";
+import { identityScript, openPairing, PairingUnreachable, startPairing } from "@mml/security";
 import { printCard } from "../ui/print.tsx";
 import {
   AS_LSIM,
@@ -31,7 +31,7 @@ import { hasHost, SSH_CONFIG, sshBlock } from "./scan.ts";
 const CALLSIGN = /^[a-z][a-z0-9-]{0,31}$/;
 const HOST_KEY = "/etc/ssh/ssh_host_ed25519_key.pub";
 /** The rig's fixed Thunderbolt address, as scripts/rig-bootstrap.sh sets it. */
-const RIG_IP = process.env.LSIM_RIG_IP ?? "10.0.0.1";
+const RIG_IP = process.env.MML_RIG_IP ?? "10.0.0.1";
 
 /** This Mac's usable addresses: Thunderbolt's bridge, and with --lan its network ones. */
 export function pairingAddresses(
@@ -52,7 +52,7 @@ export function pairingAddresses(
 /** "type base64" from a public key file: its comment (often a name or email) is dropped. */
 export function keyOnly(line: string): string {
   const key = line.trim().split(/\s+/).slice(0, 2).join(" ");
-  if (!SshKey.safeParse(key).success) throw new Error("not a public key lsim can use");
+  if (!SshKey.safeParse(key).success) throw new Error("not a public key mml can use");
   return key;
 }
 
@@ -63,19 +63,19 @@ export function authorize(sshDir: string, mac: Pick<PairHello, "name" | "sshKey"
   const now = existsSync(file) ? readFileSync(file, "utf8") : "";
   if (now.split("\n").some((l) => !l.trim().startsWith("#") && l.includes(mac.sshKey))) return;
   const gap = now && !now.endsWith("\n") ? "\n" : "";
-  appendFileSync(file, `${gap}${mac.sshKey} lsim-${mac.name}\n`, { mode: 0o600 });
+  appendFileSync(file, `${gap}${mac.sshKey} mml-${mac.name}\n`, { mode: 0o600 });
   chmodSync(file, 0o600);
 }
 
 /** First line of ~/.ssh/config, so what pairing proved wins over any older entry or Host *. */
 export const SSH_INCLUDE = "Include ~/.lsim/rigs/*.ssh";
 
-/** lsim's own ssh settings for a paired rig: its account, and only the host key the code covered. */
+/** mml's own ssh settings for a paired rig: its account, and only the host key the code covered. */
 export function trustBlock(rig: string, account: string, identityFile?: string): string {
   return [
     `Host ${rig}`,
     `  User ${account}`,
-    `  HostKeyAlias lsim-${rig}`,
+    `  HostKeyAlias mml-${rig}`,
     `  UserKnownHostsFile ~/.lsim/rigs/${rig}.known_hosts`,
     "  StrictHostKeyChecking yes",
     ...(identityFile ? [`  IdentityFile ${identityFile}`] : []),
@@ -83,7 +83,7 @@ export function trustBlock(rig: string, account: string, identityFile?: string):
   ].join("\n");
 }
 
-/** The user's ssh config with lsim's include on top and, if the rig is new, its address. */
+/** The user's ssh config with mml's include on top and, if the rig is new, its address. */
 export function withRig(config: string, rig: string, ip: string): string {
   const entry = hasHost(config, rig) ? "" : sshBlock(rig, ip);
   const gap = entry && config && !config.endsWith("\n") ? "\n" : "";
@@ -112,7 +112,9 @@ function setUpBridge(role: "rig" | "mac"): void {
   if (pairingAddresses(false).length > 0) return;
   const script = join(REPO, "scripts/rig-bootstrap.sh");
   if (!existsSync(script)) {
-    throw new Error("Thunderbolt has no address here. Run this from a clone of the localSim repo.");
+    throw new Error(
+      "Thunderbolt has no address here. Run this from a clone of the mac-mobile-lab repo.",
+    );
   }
   console.log("Thunderbolt has no fixed address yet. Setting it up first.");
   const run = Bun.spawnSync(["bash", script, role], {
@@ -138,21 +140,21 @@ function remoteLoginOn(): Promise<boolean> {
   });
 }
 
-/** One line in the rig's audit log; the owner's home holds it until _lsim exists (lsim pin moves it). */
+/** One line in the rig's audit log; the owner's home holds it until _lsim exists (mml pin moves it). */
 function audit(target: string, ok: boolean): void {
   const line = `${JSON.stringify({ t: new Date().toISOString(), action: "pair", target, ok })}\n`;
-  const asLsim = Bun.spawnSync(
+  const asMml = Bun.spawnSync(
     ["sh", "-c", `cd /tmp && ${AS_LSIM} sh -c 'umask 077; cat >> ${RIG_HOME}/audit.log'`],
     { stdin: new TextEncoder().encode(line), stdout: "ignore", stderr: "ignore" },
   );
-  if (asLsim.exitCode === 0) return;
+  if (asMml.exitCode === 0) return;
   mkdirSync(LOCAL_HOME, { recursive: true, mode: 0o700 });
   appendFileSync(join(LOCAL_HOME, "pair-audit.log"), line, { mode: 0o600 });
 }
 
 /** A certificate for this pairing window only: its key is deleted before anyone connects. */
 function throwawayIdentity(rig: string) {
-  const dir = mkdtempSync(join(tmpdir(), "lsim-pair-"));
+  const dir = mkdtempSync(join(tmpdir(), "mml-pair-"));
   try {
     const made = Bun.spawnSync(["sh", "-c", identityScript(dir, rig)]);
     if (made.exitCode !== 0) throw new Error("openssl could not make the pairing certificate.");
@@ -165,7 +167,7 @@ function throwawayIdentity(rig: string) {
   }
 }
 
-/** lsim pair --on-rig: opens pairing for two minutes and lets in the Mac whose code is typed here. */
+/** mml pair --on-rig: opens pairing for two minutes and lets in the Mac whose code is typed here. */
 export async function pairOnRigCommand(rig: string, lan: boolean): Promise<number> {
   needsPerson();
   if (process.env.SSH_CONNECTION) {
@@ -218,7 +220,7 @@ export async function pairOnRigCommand(rig: string, lan: boolean): Promise<numbe
   printCard({
     tone: "info",
     title: `${rig} is open for pairing for 2 minutes`,
-    lines: [`On your Mac, run: lsim pair${lan ? " --lan --as <a name for it>" : ""}`],
+    lines: [`On your Mac, run: mml pair${lan ? " --lan --as <a name for it>" : ""}`],
   });
   const end = await pairing.done;
   announce?.stop();
@@ -244,13 +246,13 @@ export async function pairOnRigCommand(rig: string, lan: boolean): Promise<numbe
 
 interface MacKey {
   sshKey: string;
-  /** Set when the key is lsim's own, so the ssh config must name it. */
+  /** Set when the key is mml's own, so the ssh config must name it. */
   identityFile?: string;
   /** Writes a newly made key to disk; called only after the user confirms. */
   save(): void;
 }
 
-/** The key SSH would offer this rig, or one made for lsim when this Mac has none. */
+/** The key SSH would offer this rig, or one made for mml when this Mac has none. */
 function macSshKey(rig: string): MacKey {
   const config = Bun.spawnSync(["ssh", "-G", rig]).stdout.toString();
   const agent = Bun.spawnSync(["ssh-add", "-L"]).stdout.toString();
@@ -269,7 +271,7 @@ function macSshKey(rig: string): MacKey {
   if (existsSync(own)) {
     return { sshKey: keyOnly(readFileSync(`${own}.pub`, "utf8")), identityFile, save() {} };
   }
-  const dir = mkdtempSync(join(tmpdir(), "lsim-key-"));
+  const dir = mkdtempSync(join(tmpdir(), "mml-key-"));
   try {
     const f = join(dir, "key");
     const made = Bun.spawnSync(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", f]);
@@ -306,7 +308,7 @@ function saveRig(ip: string, offer: PairOffer, identityFile?: string): boolean {
   const { rig, account, hostKey } = offer;
   const file = (ext: string) => join(LOCAL_HOME, "rigs", `${rig}.${ext}`);
   mkdirSync(join(LOCAL_HOME, "rigs"), { recursive: true, mode: 0o700 });
-  const known = `lsim-${rig} ${hostKey}\n`;
+  const known = `mml-${rig} ${hostKey}\n`;
   // A different host key is a new or reinstalled rig: the certificate pinned before is dead.
   if (existsSync(file("known_hosts")) && readFileSync(file("known_hosts"), "utf8") !== known) {
     rmSync(file("crt"), { force: true });
@@ -319,7 +321,7 @@ function saveRig(ip: string, offer: PairOffer, identityFile?: string): boolean {
   return !hasHost(config, rig);
 }
 
-/** lsim pair: shows 6 digits to type on the rig, then sets up SSH and, if it can, pins. */
+/** mml pair: shows 6 digits to type on the rig, then sets up SSH and, if it can, pins. */
 export async function pairCommand(rig: string, lan: boolean, as?: string): Promise<number> {
   needsPerson();
   const name = as ?? thisMac();
@@ -330,7 +332,7 @@ export async function pairCommand(rig: string, lan: boolean, as?: string): Promi
   const { sshKey, identityFile, save } = macSshKey(rig);
 
   console.log(
-    `\nOn the rig, run: lsim pair --on-rig${lan ? " --lan" : ""}\nLooking for ${rig} (Ctrl+C stops)…`,
+    `\nOn the rig, run: mml pair --on-rig${lan ? " --lan" : ""}\nLooking for ${rig} (Ctrl+C stops)…`,
   );
   const deadline = Date.now() + PAIR_LIMITS.windowMs;
   let ip = "";
@@ -344,7 +346,7 @@ export async function pairCommand(rig: string, lan: boolean, as?: string): Promi
       if (!(e instanceof PairingUnreachable)) throw e;
       if (Date.now() > deadline) {
         throw new Error(
-          `${rig} never opened pairing. Run lsim pair --on-rig on it, then try again.`,
+          `${rig} never opened pairing. Run mml pair --on-rig on it, then try again.`,
         );
       }
       await Bun.sleep(1000);
@@ -354,7 +356,7 @@ export async function pairCommand(rig: string, lan: boolean, as?: string): Promi
   if (offer.rig !== rig) {
     session.close();
     session.result.catch(() => {});
-    throw new Error(`That rig calls itself ${offer.rig}. Run lsim pair --rig ${offer.rig}.`);
+    throw new Error(`That rig calls itself ${offer.rig}. Run mml pair --rig ${offer.rig}.`);
   }
   printCard({
     tone: "info",
@@ -384,8 +386,8 @@ export async function pairCommand(rig: string, lan: boolean, as?: string): Promi
   if (ssh("true") !== 0) {
     throw new Error(
       added
-        ? `Paired, but SSH to ${rig} does not work yet. If your key has a passphrase, run ssh-add, then lsim doctor.`
-        : `Paired, but the ${rig} entry already in ~/.ssh/config does not reach it. Check its HostName is the rig's address, then run lsim doctor.`,
+        ? `Paired, but SSH to ${rig} does not work yet. If your key has a passphrase, run ssh-add, then mml doctor.`
+        : `Paired, but the ${rig} entry already in ~/.ssh/config does not reach it. Check its HostName is the rig's address, then run mml doctor.`,
     );
   }
   const ready = ssh(`${AS_LSIM} true`) === 0;
@@ -396,7 +398,7 @@ export async function pairCommand(rig: string, lan: boolean, as?: string): Promi
     title: `Paired with ${rig}`,
     lines: [
       added ? "Added it to ~/.ssh/config." : "Kept the entry already in ~/.ssh/config.",
-      ready ? "Swapping certificates next." : "Next: lsim doctor, then lsim rig setup.",
+      ready ? "Swapping certificates next." : "Next: mml doctor, then mml rig setup.",
     ],
   });
   return ready ? pinCommand(rig, lan, name) : 0;

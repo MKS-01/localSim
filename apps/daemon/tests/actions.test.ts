@@ -2,15 +2,15 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mtlsClientOptions } from "@localsim/security";
-import { testIdentities } from "@localsim/security/testing";
+import { mtlsClientOptions } from "@mml/security";
+import { testIdentities } from "@mml/security/testing";
 import { fileAudit } from "../src/audit/log.ts";
 import { createDaemon, type DeviceActions } from "../src/server.ts";
 
 const ids = testIdentities();
 const rig = ids.make("rig-alpha");
 const alpha = ids.make("alpha");
-const dir = mkdtempSync(join(tmpdir(), "lsim-audit-"));
+const dir = mkdtempSync(join(tmpdir(), "mml-audit-"));
 const auditPath = join(dir, "audit.log");
 const calls: string[] = [];
 
@@ -72,21 +72,21 @@ function nextNotice(ws: WebSocket) {
 test("an action runs, answers with a notice, and is audited by the Mac's name", async () => {
   const ws = await open(withActions.port, "alpha");
   const ok = nextNotice(ws);
-  ws.send(JSON.stringify({ type: "app", action: "uninstall", package: "dev.localsim.movieshelf" }));
+  ws.send(JSON.stringify({ type: "app", action: "uninstall", package: "dev.mml.movieshelf" }));
   expect(await ok).toEqual({ type: "notice", level: "info", text: "done" } as never);
   const bad = nextNotice(ws);
-  ws.send(JSON.stringify({ type: "app", action: "launch", package: "dev.localsim.movieshelf" }));
+  ws.send(JSON.stringify({ type: "app", action: "launch", package: "dev.mml.movieshelf" }));
   expect((await bad).level).toBe("error");
   ws.close();
 
-  expect(calls).toEqual(["uninstall dev.localsim.movieshelf", "launch dev.localsim.movieshelf"]);
+  expect(calls).toEqual(["uninstall dev.mml.movieshelf", "launch dev.mml.movieshelf"]);
   const lines = readFileSync(auditPath, "utf8")
     .trim()
     .split("\n")
     .map((l) => JSON.parse(l));
   expect(lines.map((l) => [l.action, l.target, l.ok, l.by])).toEqual([
-    ["app.uninstall", "dev.localsim.movieshelf", true, "alpha"],
-    ["app.launch", "dev.localsim.movieshelf", false, "alpha"],
+    ["app.uninstall", "dev.mml.movieshelf", true, "alpha"],
+    ["app.launch", "dev.mml.movieshelf", false, "alpha"],
   ]);
   expect(statSync(auditPath).mode & 0o777).toBe(0o600);
 

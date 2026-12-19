@@ -1,18 +1,18 @@
 #!/bin/bash
-# localSim bootstrap: run once AT EACH MAC, before anything can reach the rig over SSH.
-# Everything after this runs from your Mac with `lsim rig setup`.
+# mac-mobile-lab bootstrap: run once AT EACH MAC, before anything can reach the rig over SSH.
+# Everything after this runs from your Mac with `mml rig setup`.
 #
 #   On the rig:      bash rig-bootstrap.sh rig ["<your Mac's public key line>"]
 #   On your Mac:     bash rig-bootstrap.sh mac
 #
-# `lsim pair` runs this for you without the key, which it exchanges itself. By hand:
+# `mml pair` runs this for you without the key, which it exchanges itself. By hand:
 #
 # get your Mac's key line with:  cat ~/.ssh/id_ed25519.pub
 # Safe to run again: it only changes what is not already set.
 set -euo pipefail
 
-RIG_IP="${LSIM_RIG_IP:-10.0.0.1}"
-MAC_IP="${LSIM_MAC_IP:-${LSIM_PRIMARY_IP:-10.0.0.2}}"
+RIG_IP="${MML_RIG_IP:-10.0.0.1}"
+MAC_IP="${MML_MAC_IP:-10.0.0.2}"
 MASK="255.255.255.0"
 
 usage() {
@@ -76,7 +76,7 @@ if [ "$ROLE" = "rig" ] && [ -n "$KEY" ]; then
   if grep -qF "$KEY_BODY" ~/.ssh/authorized_keys; then
     echo "   already present"
   else
-    echo "$KEY_TYPE $KEY_BODY lsim-mac" >>~/.ssh/authorized_keys
+    echo "$KEY_TYPE $KEY_BODY mml-mac" >>~/.ssh/authorized_keys
     echo "   added"
   fi
 fi
@@ -99,12 +99,12 @@ fi
 
 echo
 if [ "$ROLE" = "rig" ] && [ -z "$KEY" ]; then
-  echo "Rig link done. Next: lsim pair --on-rig here, and lsim pair on your Mac."
+  echo "Rig link done. Next: mml pair --on-rig here, and mml pair on your Mac."
 elif [ "$ROLE" = "rig" ]; then
   echo "Rig done. On your Mac, add to ~/.ssh/config:"
   echo "  Host rig-alpha"
   echo "    HostName $RIG_IP"
   echo "    User $(whoami)"
 else
-  echo "Mac done. Next: run 'lsim pair' on both Macs."
+  echo "Mac done. Next: run 'mml pair' on both Macs."
 fi

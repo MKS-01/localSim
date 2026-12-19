@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mtlsClientOptions } from "@localsim/security";
-import { testIdentities } from "@localsim/security/testing";
+import { mtlsClientOptions } from "@mml/security";
+import { testIdentities } from "@mml/security/testing";
 import { assertLinkAllowed, assertSingleInterface, createDaemon } from "../src/server.ts";
 
 const ids = testIdentities();
@@ -107,12 +107,12 @@ describe("several addresses", () => {
   });
 });
 
-describe("lsimd", () => {
+describe("mmld", () => {
   test("says hello to the pinned Mac", async () => {
     const res = await fetch(`${base}/v1/hello`, { tls: tls() });
     expect(await res.json()).toEqual({
       protocol: 1,
-      daemon: "lsimd",
+      daemon: "mmld",
       version: "0.0.0",
       rig: "rig-alpha",
     });

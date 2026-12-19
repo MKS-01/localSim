@@ -5,17 +5,17 @@ import {
   HostMemory,
   LIMITS,
   RigStatus,
-} from "@localsim/protocol";
+} from "@mml/protocol";
 import { useEffect } from "react";
 
-// Everything goes to the lsim proxy on this page's own origin; it holds the rig keys.
+// Everything goes to the mml proxy on this page's own origin; it holds the rig keys.
 
 /** Why the rig could not be asked, in words for the page. */
 function why(status: number | null): string {
   if (status === null) return "no answer";
   if (status === 502) return "rig unreachable";
-  if (status === 404) return "lsimd on the rig is older than this dashboard";
-  if (status === 401) return "this page's session ended: run lsim open again";
+  if (status === 404) return "mmld on the rig is older than this dashboard";
+  if (status === 401) return "this page's session ended: run mml open again";
   return `the rig answered ${status}`;
 }
 
@@ -45,7 +45,7 @@ export async function getActivity(): Promise<Activity> {
 
 export type DeviceAction = "boot" | "stop" | "select";
 
-/** `confirm` repeats a boot that lsimd asked about ("past comfortable: boot anyway?"). */
+/** `confirm` repeats a boot that mmld asked about ("past comfortable: boot anyway?"). */
 export async function deviceAction(
   avd: string,
   action: DeviceAction,

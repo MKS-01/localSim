@@ -1,8 +1,8 @@
 {
-  "name": "@localsim/viewer",
+  "name": "@mml/viewer",
   "private": true,
   "type": "module",
-  "description": "Browser viewer served through the lsim proxy",
+  "description": "Browser viewer served through the mml proxy",
   "exports": {
     "./main": "./src/main.tsx",
     "./worker": "./src/stream/worker.ts"
@@ -11,9 +11,9 @@
     "check": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@localsim/design-tokens": "workspace:*",
-    "@localsim/protocol": "workspace:*",
-    "@localsim/stream": "workspace:*",
+    "@mml/design-tokens": "workspace:*",
+    "@mml/protocol": "workspace:*",
+    "@mml/stream": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Where `lsim pair --on-rig` listens, for its two minutes. lsimd's own port is never unpinned. */
+/** Where `mml pair --on-rig` listens, for its two minutes. mmld's own port is never unpinned. */
 export const PAIR_PORT = 7413;
 export const PAIR_VERSION = 1;
 

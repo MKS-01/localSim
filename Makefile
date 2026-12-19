@@ -3,12 +3,12 @@
 setup:
 	bun install
 
-# A wrapper, not a compiled binary: lsim open bundles the viewer from source at start-up.
+# A wrapper, not a compiled binary: mml open bundles the viewer from source at start-up.
 install: setup
 	@mkdir -p $(HOME)/.local/bin
-	@printf '#!/bin/sh\nexec bun "%s/apps/cli/src/index.ts" "$$@"\n' "$(CURDIR)" > $(HOME)/.local/bin/lsim
-	@chmod +x $(HOME)/.local/bin/lsim
-	@echo "lsim -> $(HOME)/.local/bin/lsim (runs this checkout)"
+	@printf '#!/bin/sh\nexec bun "%s/apps/cli/src/index.ts" "$$@"\n' "$(CURDIR)" > $(HOME)/.local/bin/mml
+	@chmod +x $(HOME)/.local/bin/mml
+	@echo "mml -> $(HOME)/.local/bin/mml (runs this checkout)"
 
 check:
 	bun run check
@@ -20,4 +20,4 @@ test:
 	bun test
 
 helper:
-	cd native/lsim-helper && swift build
+	cd native/mml-helper && swift build

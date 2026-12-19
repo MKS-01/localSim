@@ -7,7 +7,7 @@ import styles from "./app.module.css";
 export type Side = "left" | "right";
 type Widths = Record<Side, number>;
 
-const KEY = "lsim.panels";
+const KEY = "mml.panels";
 const MIN: Widths = { left: 200, right: 280 };
 const MAX: Widths = { left: 440, right: 640 };
 /** The device screen never gets narrower than this because of a panel. */

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Device, DeviceMemory } from "@localsim/protocol";
+import type { Device, DeviceMemory } from "@mml/protocol";
 import { processStats, residentBytes } from "../host.ts";
 import type { DeviceManager, DeviceSession } from "../port.ts";
 import { type ActionResult, adbRun, appArgs, openUrlArgs } from "./adb.ts";
@@ -22,13 +22,13 @@ export interface AndroidOptions {
 const done = (text: string): ActionResult => ({ ok: true, text });
 const fail = (text: string): ActionResult => ({ ok: false, text });
 
-/** Android emulators on this rig, run as the user lsimd runs as (_lsim). */
+/** Android emulators on this rig, run as the user mmld runs as (_lsim). */
 export function androidDevices(o: AndroidOptions): DeviceManager {
   const adb = join(o.sdk, "platform-tools/adb");
   const emulator = join(o.sdk, "emulator/emulator");
   const protoPath = join(o.sdk, "emulator/lib/emulator_controller.proto");
   const bootTimeout = o.bootTimeoutMs ?? 180_000;
-  // Only what lsimd is in the middle of; everything else is read from the system.
+  // Only what mmld is in the middle of; everything else is read from the system.
   const transient = new Map<string, "booting" | "stopping">();
 
   const running = (avd: string): RunningEmulator | undefined =>
@@ -108,7 +108,7 @@ export function androidDevices(o: AndroidOptions): DeviceManager {
         stderr: "ignore",
         env: { ...process.env, ANDROID_SDK_ROOT: o.sdk, ANDROID_HOME: o.sdk },
       });
-      proc.unref(); // the emulator outlives an lsimd restart
+      proc.unref(); // the emulator outlives an mmld restart
       void waitFor(async () => {
         const e = running(avd);
         return !!e && (await bootCompleted(e));

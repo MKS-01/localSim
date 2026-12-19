@@ -9,7 +9,7 @@ android {
   compileSdk = 36
   ndkVersion = "29.0.14206865"
   defaultConfig {
-    applicationId = "dev.localsim.movieshelf"
+    applicationId = "dev.mml.movieshelf"
     minSdk = 26
     targetSdk = 36
     versionCode = 1

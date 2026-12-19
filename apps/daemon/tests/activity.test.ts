@@ -2,10 +2,10 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DeviceManager } from "@localsim/devices";
-import { Activity } from "@localsim/protocol";
-import { mtlsClientOptions } from "@localsim/security";
-import { testIdentities } from "@localsim/security/testing";
+import type { DeviceManager } from "@mml/devices";
+import { Activity } from "@mml/protocol";
+import { mtlsClientOptions } from "@mml/security";
+import { testIdentities } from "@mml/security/testing";
 import { fileAudit, recentAudit } from "../src/audit/log.ts";
 import { createDaemon } from "../src/server.ts";
 
@@ -14,7 +14,7 @@ const EMU = Math.round(5.3 * GIB);
 const ids = testIdentities();
 const rig = ids.make("rig-alpha");
 const alpha = ids.make("alpha");
-const dir = mkdtempSync(join(tmpdir(), "lsim-activity-"));
+const dir = mkdtempSync(join(tmpdir(), "mml-activity-"));
 const auditPath = join(dir, "audit.log");
 
 const names = ["Emu_1", "Emu_2", "Emu_3", "Emu_4", "Emu_5", "Emu_6"];
@@ -109,7 +109,7 @@ test("boot is warned past comfortable, refused at max even when confirmed, and t
   expect(recentAudit(auditPath, 5).some((a) => a.target.includes("refused") && !a.ok)).toBe(true);
 });
 
-test("the activity page names only localSim's workloads and sums memory to the rig's", async () => {
+test("the activity page names only mac-mobile-lab's workloads and sums memory to the rig's", async () => {
   const res = await fetch(`${base}/activity`, { tls });
   const a = Activity.parse(await res.json());
   expect(a.hardware).toBeNull(); // no sampler on this rig: the rest still works

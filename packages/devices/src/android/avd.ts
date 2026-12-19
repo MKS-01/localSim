@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Posture } from "@localsim/protocol";
+import type { Posture } from "@mml/protocol";
 
 /** One Android virtual device on disk, before anything about it is running. */
 export interface Avd {

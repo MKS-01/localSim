@@ -1,19 +1,13 @@
-import {
-  assertReachable,
-  DEFAULT_SYSTEM_IMAGE,
-  rigSteps,
-  setup,
-  sshShell,
-} from "@localsim/provision";
+import { assertReachable, DEFAULT_SYSTEM_IMAGE, rigSteps, setup, sshShell } from "@mml/provision";
 import { interactive } from "../theme.ts";
 import { showProvision } from "../ui/provision-panel.tsx";
 import { isPinned, linkVia, pinCommand, rigAddress } from "./link.ts";
 import { exitCode, formatReport } from "./report.ts";
 
 const verdict = (code: number) =>
-  code === 0 ? "Rig ready." : "Stopped at the step above. Do it, then run lsim rig setup again.";
+  code === 0 ? "Rig ready." : "Stopped at the step above. Do it, then run mml rig setup again.";
 
-/** lsim rig setup: apply what can be automated, then pin, which needs the _lsim user it made. */
+/** mml rig setup: apply what can be automated, then pin, which needs the _lsim user it made. */
 export async function rigSetupCommand(rig: string): Promise<number> {
   const code = await applySteps(rig);
   if (code !== 0 || isPinned(rig)) return code;

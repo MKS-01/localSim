@@ -5,14 +5,14 @@ export interface CheckResult {
   detail: string;
 }
 
-/** Automated: lsim runs it over SSH without a password. */
+/** Automated: mml runs it over SSH without a password. */
 export interface AutoFix {
   kind: "auto";
   describe: string;
   apply(sh: RigShell): Promise<void>;
 }
 
-/** Manual: needs a person (sudo password, a licence, a privacy switch). Never run by lsim. */
+/** Manual: needs a person (sudo password, a licence, a privacy switch). Never run by mml. */
 export interface ManualFix {
   kind: "manual";
   instructions: string[];

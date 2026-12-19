@@ -1,5 +1,5 @@
 {
-  "name": "@localsim/security",
+  "name": "@mml/security",
   "private": true,
   "type": "module",
   "description": "Identity keys, TLS pinning, pairing, scopes, Origin checks",
@@ -11,6 +11,6 @@
     "check": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@localsim/protocol": "workspace:*"
+    "@mml/protocol": "workspace:*"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "name": "localsim",
+  "name": "mac-mobile-lab",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -12,9 +12,9 @@
     "format": "biome check --write ."
   },
   "devDependencies": {
-    "@localsim/stream": "workspace:*",
-    "@localsim/protocol": "workspace:*",
-    "@localsim/security": "workspace:*",
+    "@mml/stream": "workspace:*",
+    "@mml/protocol": "workspace:*",
+    "@mml/security": "workspace:*",
     "@biomejs/biome": "^2.6.11",
     "@types/bun": "latest",
     "typescript": "latest"

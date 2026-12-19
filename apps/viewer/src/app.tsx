@@ -1,4 +1,4 @@
-import type { Device, LogLine, Posture } from "@localsim/protocol";
+import type { Device, LogLine, Posture } from "@mml/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getDevices, getVia, usePoll } from "./api.ts";
 import styles from "./app.module.css";
@@ -51,7 +51,7 @@ function download(blob: Blob, ext: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   const avd = useViewer.getState().shown ?? "device";
-  a.download = `lsim-${avd.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${stamp}.${ext}`;
+  a.download = `mml-${avd.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${stamp}.${ext}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
@@ -295,16 +295,16 @@ function ScreenEmpty() {
           <StatusIcon kind="bad" /> Rig not linked
         </b>
         <p>
-          This Mac can't reach lsimd on {rig}
+          This Mac can't reach mmld on {rig}
           {reason ? ` (${reason})` : ""}. Retrying every second.
         </p>
         <ol className={styles.steps}>
           <li>Check the Thunderbolt cable between the two Macs.</li>
           <li>
-            Check the rig: <code>lsim doctor</code>
+            Check the rig: <code>mml doctor</code>
           </li>
           <li>
-            Restart lsimd: <code>lsim rig deploy --source emulator</code>
+            Restart mmld: <code>mml rig deploy --source emulator</code>
           </li>
         </ol>
       </>
@@ -349,7 +349,7 @@ function ScreenEmpty() {
         )}
         {gaveUp && (
           <p className={styles.dim}>
-            Still stuck? Check the rig: <code>lsim doctor</code>
+            Still stuck? Check the rig: <code>mml doctor</code>
           </p>
         )}
       </>
@@ -735,7 +735,7 @@ function Panel() {
         {tab === "inspect" && (
           <Empty
             title="Inspect"
-            text="Hover the screen to see the view under the pointer: bounds, test ID, accessibility label. Needs a view-tree dump from the device, which lsimd does not take yet."
+            text="Hover the screen to see the view under the pointer: bounds, test ID, accessibility label. Needs a view-tree dump from the device, which mmld does not take yet."
           />
         )}
         {tab === "app" && <AppTab />}
@@ -851,7 +851,7 @@ const BUNDLE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)+$/;
 type AppAction = "launch" | "stop" | "clear" | "uninstall";
 
 function AppTab() {
-  const [pkg, setPkg] = useState("dev.localsim.movieshelf");
+  const [pkg, setPkg] = useState("dev.mml.movieshelf");
   const [confirm, setConfirm] = useState<AppAction | null>(null);
   const live = useViewer((s) => s.stats?.status === "streaming");
   const ios = useShownDevice()?.platform === "ios";
@@ -1041,7 +1041,7 @@ export function App() {
       {page === "builds" && (
         <Placeholder
           title="Builds"
-          text="Sync your project to the rig, run its lsim.toml recipe there, and install the result. Arrives in M2; until then, install an .apk or a zipped simulator .app from the Devices page."
+          text="Sync your project to the rig, run its mml.toml recipe there, and install the result. Arrives in M2; until then, install an .apk or a zipped simulator .app from the Devices page."
         />
       )}
       {page === "rigs" && <RigsScreen visible />}

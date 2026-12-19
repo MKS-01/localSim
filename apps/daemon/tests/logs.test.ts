@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { LIMITS, type LogLine, parseControl } from "@localsim/protocol";
-import { mtlsClientOptions } from "@localsim/security";
-import { testIdentities } from "@localsim/security/testing";
+import { LIMITS, type LogLine, parseControl } from "@mml/protocol";
+import { mtlsClientOptions } from "@mml/security";
+import { testIdentities } from "@mml/security/testing";
 import { createDaemon, LOG_HISTORY, logBatches } from "../src/server.ts";
 
 const line = (n: number, msg = `line ${n}`): LogLine => ({

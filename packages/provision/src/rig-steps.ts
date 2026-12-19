@@ -1,10 +1,10 @@
-import { SCRCPY_SHA256, SCRCPY_URL, SCRCPY_VERSION } from "@localsim/stream";
+import { SCRCPY_SHA256, SCRCPY_URL, SCRCPY_VERSION } from "@mml/stream";
 import { must, type Step, succeeds } from "./step.ts";
 
 export const LSIM_USER = "_lsim";
 export const LSIM_HOME = "/var/lsim";
 export const ANDROID_SDK = "/opt/homebrew/share/android-commandlinetools";
-/** The pinned scrcpy-server for real phones; lsimd pushes it to the phone it mirrors. */
+/** The pinned scrcpy-server for real phones; mmld pushes it to the phone it mirrors. */
 export const SCRCPY_JAR = `/opt/homebrew/share/lsim/scrcpy-server-v${SCRCPY_VERSION}.jar`;
 /** Xcode is the user's own download (it needs an Apple ID); only iOS simulators use it. */
 export const XCODE_DEV = "/Applications/Xcode.app/Contents/Developer";
@@ -38,7 +38,7 @@ export const imageDir = (image: string) => `${ANDROID_SDK}/${image.split(";").jo
 /** Root-level setup the user runs once with sudo. Idempotent; reviewable on the rig. */
 export function systemScript(): string {
   return `#!/bin/bash
-# localSim rig system setup. Run once with: sudo bash ~/.lsim/sudo/system.sh
+# mac-mobile-lab rig system setup. Run once with: sudo bash ~/.lsim/sudo/system.sh
 # Safe to run again. Creates the ${LSIM_USER} role account that runs emulators and builds,
 # lets the owner start processes as ${LSIM_USER} (never as root), and keeps the rig awake
 # on power with the lid closed.
@@ -55,14 +55,14 @@ if ! dscl . -read /Users/${LSIM_USER} >/dev/null 2>&1; then
   [ -n "$id" ] || { echo "no free id between 400 and 499"; exit 1; }
   dscl . -create /Groups/${LSIM_USER}
   dscl . -create /Groups/${LSIM_USER} PrimaryGroupID "$id"
-  dscl . -create /Groups/${LSIM_USER} RealName "localSim"
+  dscl . -create /Groups/${LSIM_USER} RealName "mac-mobile-lab"
   dscl . -create /Groups/${LSIM_USER} Password "*"
   dscl . -create /Users/${LSIM_USER}
   dscl . -create /Users/${LSIM_USER} UniqueID "$id"
   dscl . -create /Users/${LSIM_USER} PrimaryGroupID "$id"
   dscl . -create /Users/${LSIM_USER} UserShell /usr/bin/false
   dscl . -create /Users/${LSIM_USER} NFSHomeDirectory ${LSIM_HOME}
-  dscl . -create /Users/${LSIM_USER} RealName "localSim"
+  dscl . -create /Users/${LSIM_USER} RealName "mac-mobile-lab"
   dscl . -create /Users/${LSIM_USER} Password "*"
   dscl . -create /Users/${LSIM_USER} IsHidden 1
   echo "created ${LSIM_USER} (id $id)"
@@ -100,7 +100,7 @@ export function rigSteps(cfg: RigConfig): Step[] {
         kind: "manual",
         instructions: [
           "Homebrew's installer needs the rig owner's password. At the rig, run the",
-          "install command from https://brew.sh, then run lsim rig setup again.",
+          "install command from https://brew.sh, then run mml rig setup again.",
         ],
       },
     },
@@ -240,7 +240,7 @@ export function rigSteps(cfg: RigConfig): Step[] {
           );
         },
         instructions: [
-          "Needs your rig password once. lsim rig setup puts the script on the rig; read it:",
+          "Needs your rig password once. mml rig setup puts the script on the rig; read it:",
           `  ssh ${cfg.host} cat .lsim/sudo/system.sh`,
           "then run it:",
           `  ${ssh("sudo bash ~/.lsim/sudo/system.sh")}`,

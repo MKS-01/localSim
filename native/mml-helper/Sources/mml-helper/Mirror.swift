@@ -4,24 +4,24 @@ import IOSurface
 import SimBridge
 
 /// One simulator's screen on stdout and its input from stdin, until stdin closes.
-/// Video uses scrcpy's framing, so lsimd reads a simulator and a phone with one parser.
+/// Video uses scrcpy's framing, so mmld reads a simulator and a phone with one parser.
 final class Mirror {
     private let sim: LSSimulator
-    private let work = DispatchQueue(label: "lsim.screen", qos: .userInteractive)
-    private let out = DispatchQueue(label: "lsim.out", qos: .userInteractive)
+    private let work = DispatchQueue(label: "mml.screen", qos: .userInteractive)
+    private let out = DispatchQueue(label: "mml.out", qos: .userInteractive)
     private var encoder: Encoder!
     private var picture: CVPixelBuffer?
     private var dirty = false
     private var lastEncode = DispatchTime(uptimeNanoseconds: 0)
     private var repeats = 0
     private var turns = 0
-    private let input = DispatchQueue(label: "lsim.input", qos: .userInteractive)
+    private let input = DispatchQueue(label: "mml.input", qos: .userInteractive)
 
     init(sim: LSSimulator, box: Int, bitrate: Int) {
         self.sim = sim
         writeAll(Data([0x68, 0x32, 0x36, 0x34]))  // "h264"
         encoder = Encoder(box: box, bitrate: bitrate) { [out] packet in
-            // Blocks when lsimd falls behind, which makes the encoder skip pictures.
+            // Blocks when mmld falls behind, which makes the encoder skip pictures.
             out.sync { writeAll(Mirror.frame(packet)) }
         }
     }
@@ -60,7 +60,7 @@ final class Mirror {
 
         Thread.detachNewThread { [weak self] in
             while let line = readLine() { self?.input.async { self?.command(line) } }
-            exit(0)  // lsimd closed the session, or went away
+            exit(0)  // mmld closed the session, or went away
         }
         withExtendedLifetime(idle) { dispatchMain() }
     }
@@ -89,7 +89,7 @@ final class Mirror {
         }
     }
 
-    // Commands, one per line, already checked by lsimd:
+    // Commands, one per line, already checked by mmld:
     //   t d|m|u <x> <y>    touch, as fractions of the picture
     //   k <usage> <shift>  key press
     //   h                  Home        s   app switcher

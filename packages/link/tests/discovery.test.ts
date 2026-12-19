@@ -13,7 +13,7 @@ Timestamp     A/R    Flags  if Domain               Service Type         Instanc
 const lookup = (host: string, port: string, txt: string) =>
   `22:21:37.644  lsim\\032rig-test._lsim._tcp.local. can be reached at ${host}:${port} (interface 15)\n ${txt}\n`;
 
-test("scanning believes only what lsimd would advertise", () => {
+test("scanning believes only what mmld would advertise", () => {
   expect(parseBrowse(BROWSE)).toEqual(["lsim rig-test"]);
 
   expect(parseLookup(lookup("rig-host.local.", "7412", "rig=rig-test v=1"))).toEqual({

@@ -25,7 +25,7 @@ export function RigOffline({
         <StatusIcon kind="bad" /> No rig connected
       </b>
       <p>
-        This Mac can't reach lsimd on {rig}
+        This Mac can't reach mmld on {rig}
         {reason ? ` (${reason})` : ""}.
         {lastSeen ? ` Last seen at ${new Date(lastSeen).toTimeString().slice(0, 5)}.` : ""} It keeps
         retrying in the background.
@@ -33,13 +33,13 @@ export function RigOffline({
       <ol>
         <li>Check the Thunderbolt cable between the two Macs, and that the rig is awake.</li>
         <li>
-          First time on this Mac? Pin the two Macs: <code>lsim pin</code>
+          First time on this Mac? Pin the two Macs: <code>mml pin</code>
         </li>
         <li>
-          Start lsimd on the rig: <code>lsim rig deploy --source emulator</code>
+          Start mmld on the rig: <code>mml rig deploy --source emulator</code>
         </li>
         <li>
-          Still nothing? Check the rig: <code>lsim doctor</code>
+          Still nothing? Check the rig: <code>mml doctor</code>
         </li>
       </ol>
       <div>

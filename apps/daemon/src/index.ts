@@ -1,4 +1,4 @@
-// lsimd entry point. Runs on the rig as _lsim.
+// mmld entry point. Runs on the rig as _lsim.
 //   bun apps/daemon/src/index.ts --bind 10.0.0.1 [--port 7412] [--source test-pattern]
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -11,9 +11,9 @@ import {
   macmonSampler,
   type RawFrame,
   usbDevices,
-} from "@localsim/devices";
-import { advertise } from "@localsim/link";
-import { DEFAULT_MAX_MACS } from "@localsim/security";
+} from "@mml/devices";
+import { advertise } from "@mml/link";
+import { DEFAULT_MAX_MACS } from "@mml/security";
 import {
   encoderArgs,
   encodeSized,
@@ -21,7 +21,7 @@ import {
   rawRgbInput,
   repeatWhenIdle,
   testPatternInput,
-} from "@localsim/stream";
+} from "@mml/stream";
 import { fileAudit, recentAudit } from "./audit/log.ts";
 import { createDaemon } from "./server.ts";
 
@@ -43,20 +43,20 @@ const { values } = parseArgs({
     sdk: { type: "string", default: "/opt/homebrew/share/android-commandlinetools" },
     // macmon feeds the Activity page's CPU, GPU and power; absent means those parts stay empty.
     macmon: { type: "string", default: "/opt/homebrew/bin/macmon" },
-    // iOS simulators need Xcode and the Swift helper `lsim rig deploy` builds; without Xcode
+    // iOS simulators need Xcode and the Swift helper `mml rig deploy` builds; without Xcode
     // the rig lists none.
     "developer-dir": { type: "string", default: "/Applications/Xcode.app/Contents/Developer" },
     helper: {
       type: "string",
-      default: join(import.meta.dir, "../../../native/lsim-helper/.build/release/lsim-helper"),
+      default: join(import.meta.dir, "../../../native/mml-helper/.build/release/mml-helper"),
     },
-    // The pinned scrcpy-server that `lsim rig setup` installs, for real phones over USB.
+    // The pinned scrcpy-server that `mml rig setup` installs, for real phones over USB.
     scrcpy: { type: "string", default: "/opt/homebrew/share/lsim/scrcpy-server-v5.1.jar" },
   },
 });
 
 if (!values.bind?.length) {
-  console.error("lsimd: --bind <bridge address> is required (never a wildcard)");
+  console.error("mmld: --bind <bridge address> is required (never a wildcard)");
   process.exit(2);
 }
 
@@ -126,5 +126,5 @@ if (values.lan) {
 
 // Callsign and counts only: no usernames, hostnames or paths in logs.
 console.log(
-  `lsimd ${values.rig}: ${server.ports.length} listener(s)${values.lan ? " (Thunderbolt and local network)" : ""}, port ${server.port}, ${pinnedPeers.length} pinned peer(s), source ${values.source}`,
+  `mmld ${values.rig}: ${server.ports.length} listener(s)${values.lan ? " (Thunderbolt and local network)" : ""}, port ${server.port}, ${pinnedPeers.length} pinned peer(s), source ${values.source}`,
 );

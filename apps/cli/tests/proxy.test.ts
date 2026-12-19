@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { decodeVideoFrame, encodeVideoFrame, LIMITS } from "@localsim/protocol";
-import { mtlsClientOptions, mtlsServerOptions } from "@localsim/security";
-import { testIdentities } from "@localsim/security/testing";
+import { decodeVideoFrame, encodeVideoFrame, LIMITS } from "@mml/protocol";
+import { mtlsClientOptions, mtlsServerOptions } from "@mml/security";
+import { testIdentities } from "@mml/security/testing";
 import { createProxy } from "../src/proxy/server.ts";
 
 const ids = testIdentities();
@@ -130,7 +130,7 @@ describe("session", () => {
   });
 
   test("refuses a forged cookie", async () => {
-    expect((await get("/api/hello", { cookie: "lsim_session=forged" })).status).toBe(401);
+    expect((await get("/api/hello", { cookie: "mml_session=forged" })).status).toBe(401);
   });
 });
 

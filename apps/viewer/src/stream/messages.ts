@@ -1,4 +1,4 @@
-import type { ControlMessage, LogLine } from "@localsim/protocol";
+import type { ControlMessage, LogLine } from "@mml/protocol";
 
 /** Messages between the main thread and the stream worker. */
 

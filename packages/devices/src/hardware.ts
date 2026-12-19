@@ -1,4 +1,4 @@
-import type { Hardware } from "@localsim/protocol";
+import type { Hardware } from "@mml/protocol";
 
 type Json = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);

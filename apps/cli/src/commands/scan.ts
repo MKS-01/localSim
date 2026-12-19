@@ -2,7 +2,7 @@ import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync } from "
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { type FoundRig, scanLan } from "@localsim/link";
+import { type FoundRig, scanLan } from "@mml/link";
 import { runTasks } from "../ui/tasks.tsx";
 import { linkVia, thisMac } from "./link.ts";
 
@@ -49,7 +49,7 @@ function pick(found: FoundRig): string {
 }
 
 /**
- * lsim scan: find the rig on this network and, with --write, add it to ~/.ssh/config so the
+ * mml scan: find the rig on this network and, with --write, add it to ~/.ssh/config so the
  * other commands can reach it. Addresses and hostnames stay off the screen: callsigns only.
  */
 export async function scanCommand(rig: string, write: boolean, account?: string): Promise<number> {
@@ -67,7 +67,7 @@ export async function scanCommand(rig: string, write: boolean, account?: string)
           found = await scanLan();
           if (found.length === 0) {
             throw new Error(
-              "No rig answered. lsimd announces itself only with --lan (lsim rig deploy --lan), and both Macs must be on the same network.",
+              "No rig answered. mmld announces itself only with --lan (mml rig deploy --lan), and both Macs must be on the same network.",
             );
           }
           return `${found.length} found: ${found.map((f) => f.rig).join(", ")}`;
@@ -118,7 +118,7 @@ export async function scanCommand(rig: string, write: boolean, account?: string)
         return {
           tone: "success" as const,
           title: `${rig} is on this network`,
-          lines: [...lines, "Run lsim scan --write to add it to ~/.ssh/config."],
+          lines: [...lines, "Run mml scan --write to add it to ~/.ssh/config."],
         };
       }
       const ssh = Bun.spawnSync([
@@ -132,8 +132,8 @@ export async function scanCommand(rig: string, write: boolean, account?: string)
       ]);
       lines.push(
         ssh.exitCode === 0
-          ? `SSH to ${rig} works. Next: lsim pin --lan --as <a name for this Mac> (now ${thisMac()}).`
-          : `This Mac can't SSH to ${rig} yet. Pair them: lsim pair --on-rig --lan on the rig, then lsim pair --lan --as <a name for this Mac> here.`,
+          ? `SSH to ${rig} works. Next: mml pin --lan --as <a name for this Mac> (now ${thisMac()}).`
+          : `This Mac can't SSH to ${rig} yet. Pair them: mml pair --on-rig --lan on the rig, then mml pair --lan --as <a name for this Mac> here.`,
       );
       return { tone: "success" as const, title: `${rig} is ready to pin over ${via}`, lines };
     },

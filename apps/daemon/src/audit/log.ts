@@ -8,7 +8,7 @@ import {
   readSync,
   writeFileSync,
 } from "node:fs";
-import { AuditRecord } from "@localsim/protocol";
+import { AuditRecord } from "@mml/protocol";
 
 /** One privileged action. Targets are package names, URLs or AVD names: never users, hosts or paths. */
 export interface AuditEntry {

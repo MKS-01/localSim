@@ -1,4 +1,4 @@
-import type { Device } from "@localsim/protocol";
+import type { Device } from "@mml/protocol";
 import { Box, render, Text, useApp, useInput } from "ink";
 import { useEffect, useState } from "react";
 import { theme } from "../theme.ts";
@@ -27,7 +27,7 @@ function Cell(p: { label: string; children: React.ReactNode }) {
   );
 }
 
-/** lsim open: the viewer URL and a three-column status strip that updates as it runs. */
+/** mml open: the viewer URL and a three-column status strip that updates as it runs. */
 export function OpenPanel(p: OpenProps) {
   const link = p.link;
   return (

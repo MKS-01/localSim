@@ -3,25 +3,25 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "localsim",
+      "name": "mac-mobile-lab",
       "devDependencies": {
         "@biomejs/biome": "^2.6.11",
-        "@localsim/protocol": "workspace:*",
-        "@localsim/security": "workspace:*",
-        "@localsim/stream": "workspace:*",
+        "@mml/protocol": "workspace:*",
+        "@mml/security": "workspace:*",
+        "@mml/stream": "workspace:*",
         "@types/bun": "latest",
         "typescript": "latest",
       },
     },
     "apps/cli": {
-      "name": "@localsim/cli",
+      "name": "@mml/cli",
       "dependencies": {
-        "@localsim/devices": "workspace:*",
-        "@localsim/link": "workspace:*",
-        "@localsim/protocol": "workspace:*",
-        "@localsim/provision": "workspace:*",
-        "@localsim/security": "workspace:*",
-        "@localsim/viewer": "workspace:*",
+        "@mml/devices": "workspace:*",
+        "@mml/link": "workspace:*",
+        "@mml/protocol": "workspace:*",
+        "@mml/provision": "workspace:*",
+        "@mml/security": "workspace:*",
+        "@mml/viewer": "workspace:*",
         "ink": "^8.0.0",
         "react": "^19.3.1",
       },
@@ -30,21 +30,21 @@
       },
     },
     "apps/daemon": {
-      "name": "@localsim/daemon",
+      "name": "@mml/daemon",
       "dependencies": {
-        "@localsim/devices": "workspace:*",
-        "@localsim/link": "workspace:*",
-        "@localsim/protocol": "workspace:*",
-        "@localsim/security": "workspace:*",
-        "@localsim/stream": "workspace:*",
+        "@mml/devices": "workspace:*",
+        "@mml/link": "workspace:*",
+        "@mml/protocol": "workspace:*",
+        "@mml/security": "workspace:*",
+        "@mml/stream": "workspace:*",
       },
     },
     "apps/viewer": {
-      "name": "@localsim/viewer",
+      "name": "@mml/viewer",
       "dependencies": {
-        "@localsim/design-tokens": "workspace:*",
-        "@localsim/protocol": "workspace:*",
-        "@localsim/stream": "workspace:*",
+        "@mml/design-tokens": "workspace:*",
+        "@mml/protocol": "workspace:*",
+        "@mml/stream": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "zustand": "^5.1.0",
@@ -55,43 +55,43 @@
       },
     },
     "packages/builds": {
-      "name": "@localsim/builds",
+      "name": "@mml/builds",
     },
     "packages/design-tokens": {
-      "name": "@localsim/design-tokens",
+      "name": "@mml/design-tokens",
     },
     "packages/devices": {
-      "name": "@localsim/devices",
+      "name": "@mml/devices",
       "dependencies": {
         "@grpc/grpc-js": "^1.14.7",
         "@grpc/proto-loader": "^0.8.1",
-        "@localsim/protocol": "workspace:*",
-        "@localsim/stream": "workspace:*",
+        "@mml/protocol": "workspace:*",
+        "@mml/stream": "workspace:*",
       },
     },
     "packages/link": {
-      "name": "@localsim/link",
+      "name": "@mml/link",
     },
     "packages/protocol": {
-      "name": "@localsim/protocol",
+      "name": "@mml/protocol",
       "dependencies": {
         "zod": "^4.6.7",
       },
     },
     "packages/provision": {
-      "name": "@localsim/provision",
+      "name": "@mml/provision",
       "dependencies": {
-        "@localsim/stream": "workspace:*",
+        "@mml/stream": "workspace:*",
       },
     },
     "packages/security": {
-      "name": "@localsim/security",
+      "name": "@mml/security",
       "dependencies": {
-        "@localsim/protocol": "workspace:*",
+        "@mml/protocol": "workspace:*",
       },
     },
     "packages/stream": {
-      "name": "@localsim/stream",
+      "name": "@mml/stream",
     },
   },
   "packages": {
@@ -125,27 +125,27 @@
 
     "@js-sdsl/ordered-map": ["@js-sdsl/ordered-map@4.4.2", "", {}, "sha512-iUKgm52T8HOE/makSxjqoWhe95ZJA1/G1sYsGev2JDKUSS14KAgg1LHb+Ba+IPow0xflbnSkOsZcO08C7w1gYw=="],
 
-    "@localsim/builds": ["@localsim/builds@workspace:packages/builds"],
+    "@mml/builds": ["@mml/builds@workspace:packages/builds"],
 
-    "@localsim/cli": ["@localsim/cli@workspace:apps/cli"],
+    "@mml/cli": ["@mml/cli@workspace:apps/cli"],
 
-    "@localsim/daemon": ["@localsim/daemon@workspace:apps/daemon"],
+    "@mml/daemon": ["@mml/daemon@workspace:apps/daemon"],
 
-    "@localsim/design-tokens": ["@localsim/design-tokens@workspace:packages/design-tokens"],
+    "@mml/design-tokens": ["@mml/design-tokens@workspace:packages/design-tokens"],
 
-    "@localsim/devices": ["@localsim/devices@workspace:packages/devices"],
+    "@mml/devices": ["@mml/devices@workspace:packages/devices"],
 
-    "@localsim/link": ["@localsim/link@workspace:packages/link"],
+    "@mml/link": ["@mml/link@workspace:packages/link"],
 
-    "@localsim/protocol": ["@localsim/protocol@workspace:packages/protocol"],
+    "@mml/protocol": ["@mml/protocol@workspace:packages/protocol"],
 
-    "@localsim/provision": ["@localsim/provision@workspace:packages/provision"],
+    "@mml/provision": ["@mml/provision@workspace:packages/provision"],
 
-    "@localsim/security": ["@localsim/security@workspace:packages/security"],
+    "@mml/security": ["@mml/security@workspace:packages/security"],
 
-    "@localsim/stream": ["@localsim/stream@workspace:packages/stream"],
+    "@mml/stream": ["@mml/stream@workspace:packages/stream"],
 
-    "@localsim/viewer": ["@localsim/viewer@workspace:apps/viewer"],
+    "@mml/viewer": ["@mml/viewer@workspace:apps/viewer"],
 
     "@protobufjs/aspromise": ["@protobufjs/aspromise@1.1.2", "", {}, "sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ=="],
 

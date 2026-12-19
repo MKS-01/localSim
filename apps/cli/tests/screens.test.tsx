@@ -13,7 +13,7 @@ test("each screen shows its state: menu selection, live link, and a stopped task
   expect(menu(null)).toContain("(source emulator)");
   expect(menu(null)).toContain("rig-alpha ⠋ checking…");
   expect(menu({ state: "connected", rttMs: 2.6 })).toContain("rig-alpha ✓ connected · 3 ms");
-  expect(menu({ state: "no-daemon" })).toContain("Run rig deploy to start lsimd.");
+  expect(menu({ state: "no-daemon" })).toContain("Run rig deploy to start mmld.");
   expect(menu({ state: "offline" })).toContain("✕ not connected");
 
   const open = draw(
@@ -47,7 +47,7 @@ test("each screen shows its state: menu selection, live link, and a stopped task
   const tasks = [
     { title: "Find the rig's bridge address", run: async () => "" },
     { title: "Copy the source to the rig", run: async () => "" },
-    { title: "Start lsimd", run: async () => "" },
+    { title: "Start mmld", run: async () => "" },
   ];
   const stopped = draw(
     <TaskPanel

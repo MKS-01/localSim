@@ -1,4 +1,4 @@
-import type { Step, StepReport } from "@localsim/provision";
+import type { Step, StepReport } from "@mml/provision";
 import { Box, render, Text, useAnimation, useApp } from "ink";
 import { useEffect, useRef, useState } from "react";
 import { theme } from "../theme.ts";

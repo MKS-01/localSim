@@ -28,20 +28,20 @@ test("pairing listens on Thunderbolt only, and on the network only with --lan", 
 });
 
 test("a paired Mac's key is added once, without its comment, beside the keys already there", () => {
-  const dir = mkdtempSync(join(tmpdir(), "lsim-auth-"));
+  const dir = mkdtempSync(join(tmpdir(), "mml-auth-"));
   const file = join(dir, "authorized_keys");
   writeFileSync(file, "existing-line"); // no newline at the end
   const mac = { name: "mac-alpha", sshKey: keyOnly(`${sshKey} someone's laptop`) };
   authorize(dir, mac);
   authorize(dir, mac);
-  expect(readFileSync(file, "utf8")).toBe(`existing-line\n${sshKey} lsim-mac-alpha\n`);
+  expect(readFileSync(file, "utf8")).toBe(`existing-line\n${sshKey} mml-mac-alpha\n`);
   expect(statSync(file).mode & 0o777).toBe(0o600);
   expect(() => keyOnly("command=evil ssh-ed25519")).toThrow();
   rmSync(dir, { recursive: true });
 });
 
 test("what pairing proved wins over an older entry and a lax Host *, and is added once", () => {
-  const dir = mkdtempSync(join(tmpdir(), "lsim-ssh-"));
+  const dir = mkdtempSync(join(tmpdir(), "mml-ssh-"));
   const old =
     "Host *\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\nHost rig-alpha\n  HostName 10.0.0.9\n  User bravo\n";
   const config = withRig(old, "rig-alpha", "10.0.0.1");
@@ -61,7 +61,7 @@ test("what pairing proved wins over an older entry and a lax Host *, and is adde
   ]).stdout.toString();
   expect(out).toMatch(/^hostname 10\.0\.0\.9$/m);
   expect(out).toMatch(/^user alpha$/m);
-  expect(out).toMatch(/^hostkeyalias lsim-rig-alpha$/m);
+  expect(out).toMatch(/^hostkeyalias mml-rig-alpha$/m);
   expect(out).toMatch(/^stricthostkeychecking (yes|true)$/m);
   expect(out).toMatch(/^userknownhostsfile \S+\/\.lsim\/rigs\/rig-alpha\.known_hosts$/m);
   rmSync(dir, { recursive: true });

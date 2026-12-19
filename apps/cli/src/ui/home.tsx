@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { theme } from "../theme.ts";
 import { Frame, SPINNER, width } from "./kit.tsx";
 
-/** Every lsim command, in the order a new user needs them. Help and the menu share it. */
+/** Every mml command, in the order a new user needs them. Help and the menu share it. */
 export const COMMANDS = [
   { name: "open", args: "[--port 7410]", desc: "start the viewer and stream the rig" },
   {
@@ -26,26 +26,26 @@ export const COMMANDS = [
   {
     name: "rig deploy",
     args: "[--source test-pattern|emulator] [--lan] [--max-macs <n>]",
-    desc: "copy lsimd to the rig and start it",
+    desc: "copy mmld to the rig and start it",
   },
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number]["name"];
 
 export function plainUsage(): string {
-  const rows = COMMANDS.map((c) => `  lsim ${`${c.name} ${c.args}`.padEnd(44)} ${c.desc}`);
+  const rows = COMMANDS.map((c) => `  mml ${`${c.name} ${c.args}`.padEnd(44)} ${c.desc}`);
   return [
-    "lsim: drive a rig Mac's emulators and builds from this Mac",
+    "mml: drive a rig Mac's emulators and builds from this Mac",
     "",
-    "  lsim                                              pick a command from a menu",
+    "  mml                                              pick a command from a menu",
     ...rows,
     "",
-    "  --rig defaults to $LSIM_RIG, then rig-alpha (an alias in ~/.ssh/config).",
-    "  First time? Run lsim pair --on-rig on the rig, then lsim pair here.",
+    "  --rig defaults to $MML_RIG, then rig-alpha (an alias in ~/.ssh/config).",
+    "  First time? Run mml pair --on-rig on the rig, then mml pair here.",
   ].join("\n");
 }
 
-/** lsim --help in a terminal. */
+/** mml --help in a terminal. */
 export function Help() {
   return (
     <Frame command="help" right="drive a rig Mac's emulators and builds">
@@ -57,10 +57,10 @@ export function Help() {
       </Box>
       <Box flexDirection="column" marginTop={1}>
         <Text color={theme.dim}>
-          --rig defaults to $LSIM_RIG, then rig-alpha (an ~/.ssh/config alias).
+          --rig defaults to $MML_RIG, then rig-alpha (an ~/.ssh/config alias).
         </Text>
         <Text color={theme.dim}>
-          First time? Run lsim pair --on-rig on the rig, then lsim pair here.
+          First time? Run mml pair --on-rig on the rig, then mml pair here.
         </Text>
       </Box>
     </Frame>
@@ -72,7 +72,7 @@ function Row(p: { name: string; args: string; desc: string }) {
     <Box gap={1}>
       <Box width={16} flexShrink={0}>
         <Text>
-          <Text color={theme.accent}>lsim</Text> {p.name}
+          <Text color={theme.accent}>mml</Text> {p.name}
         </Text>
       </Box>
       <Box width={34} flexShrink={0}>
@@ -115,8 +115,8 @@ function linkLook(rig: string, link: RigLink | null, frame: number) {
       return {
         glyph: "!",
         color: theme.warning,
-        text: "rig is up, lsimd is not running",
-        hint: "Run rig deploy to start lsimd.",
+        text: "rig is up, mmld is not running",
+        hint: "Run rig deploy to start mmld.",
       };
     case "offline":
       return {
@@ -145,7 +145,7 @@ export interface HomeProps {
   selected: number;
 }
 
-/** The menu bare `lsim` opens: one row per command, the selected one marked in blue. */
+/** The menu bare `mml` opens: one row per command, the selected one marked in blue. */
 export function HomeMenu(p: HomeProps) {
   const look = linkLook(p.rig, p.link, p.frame);
   return (
@@ -200,7 +200,7 @@ function Live(p: LiveProps) {
   const [link, setLink] = useState<RigLink | null>(null);
   const { frame } = useAnimation({ interval: 80, isActive: link === null });
 
-  // Checked on open and every 3 s, so a Thunderbolt cable pulled or lsimd stopping shows up here.
+  // Checked on open and every 3 s, so a Thunderbolt cable pulled or mmld stopping shows up here.
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;

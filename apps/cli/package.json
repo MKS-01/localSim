@@ -1,8 +1,8 @@
 {
-  "name": "@localsim/cli",
+  "name": "@mml/cli",
   "private": true,
   "type": "module",
-  "description": "lsim: the CLI on the primary Mac",
+  "description": "mml: the CLI on the primary Mac",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -10,12 +10,12 @@
     "check": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@localsim/devices": "workspace:*",
-    "@localsim/link": "workspace:*",
-    "@localsim/protocol": "workspace:*",
-    "@localsim/provision": "workspace:*",
-    "@localsim/security": "workspace:*",
-    "@localsim/viewer": "workspace:*",
+    "@mml/devices": "workspace:*",
+    "@mml/link": "workspace:*",
+    "@mml/protocol": "workspace:*",
+    "@mml/provision": "workspace:*",
+    "@mml/security": "workspace:*",
+    "@mml/viewer": "workspace:*",
     "ink": "^8.0.0",
     "react": "^19.3.1"
   },

@@ -109,7 +109,7 @@ describe("mtls", () => {
 });
 
 test("adding a network address re-issues the rig's cert from the same key", () => {
-  const dir = mkdtempSync(join(tmpdir(), "lsim-id-"));
+  const dir = mkdtempSync(join(tmpdir(), "mml-id-"));
   const run = (ips: string[]) => Bun.spawnSync(["sh", "-c", identityScript(dir, "rig-alpha", ips)]);
   const read = (f: string) => readFileSync(join(dir, f), "utf8");
   expect(run(["10.0.0.1"]).exitCode).toBe(0);

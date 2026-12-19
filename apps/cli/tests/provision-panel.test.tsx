@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Step, StepReport } from "@localsim/provision";
+import type { Step, StepReport } from "@mml/provision";
 import { renderToString } from "ink";
 import { ProvisionPanel } from "../src/ui/provision-panel.tsx";
 

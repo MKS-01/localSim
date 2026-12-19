@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { decodeVideoFrame, LIMITS, parseControl } from "@localsim/protocol";
+import { decodeVideoFrame, LIMITS, parseControl } from "@mml/protocol";
 import type { ServerWebSocket, TLSOptions } from "bun";
 
 export interface ProxyOptions {
@@ -8,7 +8,7 @@ export interface ProxyOptions {
   rig: {
     /** e.g. https://10.0.0.1:7412 */
     url: string;
-    /** mTLS client options from @localsim/security: our identity + the pinned rig. */
+    /** mTLS client options from @mml/security: our identity + the pinned rig. */
     tls: TLSOptions;
   };
   /**
@@ -24,7 +24,7 @@ export interface ProxyOptions {
   as?: string;
 }
 
-const COOKIE = "lsim_session";
+const COOKIE = "mml_session";
 
 interface WsData {
   upstream: WebSocket | null;
@@ -60,7 +60,7 @@ const deny = (status: number, why: string) => new Response(why, { status });
  * The browser's only door to the rig. It listens on 127.0.0.1 only and holds the rig
  * keys itself, so the browser never does. Defences, in order: Host (DNS rebinding),
  * Origin and Sec-Fetch-Site (CSRF), then a SameSite=Strict session cookie minted from
- * a single-use launch token printed by `lsim open`.
+ * a single-use launch token printed by `mml open`.
  */
 export function createProxy(opts: ProxyOptions) {
   const session = randomBytes(32).toString("base64url");
@@ -104,7 +104,7 @@ export function createProxy(opts: ProxyOptions) {
             },
           });
         }
-        return deny(401, "Open the viewer with `lsim open`.");
+        return deny(401, "Open the viewer with `mml open`.");
       }
 
       if (!authed) return deny(401, "no session");

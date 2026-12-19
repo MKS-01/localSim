@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Device } from "@localsim/protocol";
-import { type EncodedFrame, ScrcpyVideo } from "@localsim/stream";
+import type { Device } from "@mml/protocol";
+import { type EncodedFrame, ScrcpyVideo } from "@mml/stream";
 import type { ActionResult } from "../android/adb.ts";
 import { type DeviceManager, type DeviceSession, OpenError } from "../port.ts";
 import { installError, unpackApp } from "./app.ts";
@@ -12,7 +12,7 @@ import { parseSimulators, run, type Simulator, simAppArgs, simUrlArgs } from "./
 export interface IosOptions {
   /** Xcode's Contents/Developer. Without one the rig simply has no simulators. */
   developerDir: string;
-  /** The built native/lsim-helper. */
+  /** The built native/mml-helper. */
   helper: string;
   box: number;
   bootTimeoutMs?: number;
@@ -57,7 +57,7 @@ function shared<T>(ms: number, fn: () => Promise<T>) {
   };
 }
 
-/** iOS simulators on this rig, in the device set of the user lsimd runs as (_lsim). */
+/** iOS simulators on this rig, in the device set of the user mmld runs as (_lsim). */
 export function iosDevices(o: IosOptions): DeviceManager {
   const simctl = join(o.developerDir, "usr/bin/simctl");
   const env = { ...process.env, DEVELOPER_DIR: o.developerDir };
@@ -161,7 +161,7 @@ export function iosDevices(o: IosOptions): DeviceManager {
       if (!r.ok) {
         transient.delete(id);
         listed.drop();
-        return fail(`${s.name} did not start. Run lsim doctor to check Xcode on the rig.`);
+        return fail(`${s.name} did not start. Run mml doctor to check Xcode on the rig.`);
       }
       const limit = o.bootTimeoutMs ?? 180_000;
       settle(
@@ -186,7 +186,7 @@ export function iosDevices(o: IosOptions): DeviceManager {
       const s = await find(id);
       if (!s || stateOf(s) !== "running") return null;
       if (!existsSync(o.helper)) {
-        throw new OpenError("The rig has no lsim-helper. Run lsim rig deploy to build it.");
+        throw new OpenError("The rig has no mml-helper. Run mml rig deploy to build it.");
       }
       const proc = Bun.spawn([o.helper, "sim", s.udid, "--box", String(o.box)], {
         env,
@@ -206,7 +206,7 @@ export function iosDevices(o: IosOptions): DeviceManager {
         for await (const chunk of proc.stdout) yield* parser.push(chunk);
         if (!open) return;
         open = false;
-        const last = (await why).trim().split("\n").pop()?.replace("lsim-helper: ", "");
+        const last = (await why).trim().split("\n").pop()?.replace("mml-helper: ", "");
         throw new Error(last?.slice(0, 200) || "the simulator's screen closed");
       }
       const logs = simLogs(

@@ -1,4 +1,4 @@
-import type { Activity, Capacity, Workload } from "@localsim/protocol";
+import type { Activity, Capacity, Workload } from "@mml/protocol";
 import { useCallback, useRef, useState } from "react";
 import { getActivity, usePoll } from "../api.ts";
 import { useViewer } from "../store.ts";
@@ -208,7 +208,7 @@ function Workloads({ rows }: { rows: Workload[] }) {
         </div>
       ))}
       <p className={s.dim}>
-        Only localSim's own workloads are named. The rest of the Mac is one row, so no process
+        Only mac-mobile-lab's own workloads are named. The rest of the Mac is one row, so no process
         names, users or paths leave the rig. GPU shows — where macOS will not attribute it.
       </p>
     </section>
@@ -283,7 +283,7 @@ export function ActivityPanel({ visible }: { visible: boolean }) {
 
       {data && !h && (
         <p className={s.dim}>
-          CPU, GPU and power need macmon on the rig: run <code>lsim rig setup</code>. Memory,
+          CPU, GPU and power need macmon on the rig: run <code>mml rig setup</code>. Memory,
           capacity and workloads below do not.
         </p>
       )}

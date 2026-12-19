@@ -2,14 +2,11 @@ import { expect, test } from "bun:test";
 import { appArgs, openUrlArgs } from "../src/android/adb.ts";
 
 test("builds single-quoted device commands", () => {
-  expect(appArgs("stop", "dev.localsim.movieshelf")).toEqual([
+  expect(appArgs("stop", "dev.mml.movieshelf")).toEqual([
     "shell",
-    "am force-stop 'dev.localsim.movieshelf'",
+    "am force-stop 'dev.mml.movieshelf'",
   ]);
-  expect(appArgs("uninstall", "dev.localsim.movieshelf")).toEqual([
-    "uninstall",
-    "dev.localsim.movieshelf",
-  ]);
+  expect(appArgs("uninstall", "dev.mml.movieshelf")).toEqual(["uninstall", "dev.mml.movieshelf"]);
   expect(openUrlArgs("movieshelf://film/1?a=b&c=d")).toEqual([
     "shell",
     "am start -a android.intent.action.VIEW -d 'movieshelf://film/1?a=b&c=d'",

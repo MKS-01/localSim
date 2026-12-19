@@ -1,8 +1,8 @@
 {
-  "name": "@localsim/daemon",
+  "name": "@mml/daemon",
   "private": true,
   "type": "module",
-  "description": "lsimd: the daemon on the rig",
+  "description": "mmld: the daemon on the rig",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -10,10 +10,10 @@
     "check": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@localsim/devices": "workspace:*",
-    "@localsim/link": "workspace:*",
-    "@localsim/protocol": "workspace:*",
-    "@localsim/security": "workspace:*",
-    "@localsim/stream": "workspace:*"
+    "@mml/devices": "workspace:*",
+    "@mml/link": "workspace:*",
+    "@mml/protocol": "workspace:*",
+    "@mml/security": "workspace:*",
+    "@mml/stream": "workspace:*"
   }
 }

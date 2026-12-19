@@ -1,5 +1,5 @@
-import type { LogLine } from "@localsim/protocol";
-import { LIMITS } from "@localsim/protocol";
+import type { LogLine } from "@mml/protocol";
+import { LIMITS } from "@mml/protocol";
 
 // `adb logcat -v epoch`:  "  1734412345.123  1234  1256 I Tag     : message"
 const LINE = /^\s*(\d+)\.(\d{3})\s+(\d+)\s+\d+\s+([VDIWEF])\s+(.*?)\s*: (.*)$/;

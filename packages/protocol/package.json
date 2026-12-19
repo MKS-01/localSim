@@ -1,5 +1,5 @@
 {
-  "name": "@localsim/protocol",
+  "name": "@mml/protocol",
   "private": true,
   "type": "module",
   "description": "Wire contract shared by the CLI, daemon and viewer",

@@ -39,8 +39,8 @@ export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
       title: "Prepare the rig",
       body: (
         <>
-          <code>lsim rig setup</code> installs Homebrew, Bun, a JDK, the Android SDK and the{" "}
-          <code>_lsim</code> user, and keeps the rig awake. Then <code>lsim doctor</code>. It lists
+          <code>mml rig setup</code> installs Homebrew, Bun, a JDK, the Android SDK and the{" "}
+          <code>_lsim</code> user, and keeps the rig awake. Then <code>mml doctor</code>. It lists
           the few things only you can do at the rig (SDK licences, sudo once, FileVault). For iOS
           simulators, install Xcode on the rig too.
         </>
@@ -51,17 +51,17 @@ export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
       title: "Pin this Mac and the rig",
       body: (
         <>
-          <code>lsim pin</code>: each Mac keeps its own key; only certificates cross. Pairing by six
+          <code>mml pin</code>: each Mac keeps its own key; only certificates cross. Pairing by six
           digits replaces this in M1.
         </>
       ),
       done: seen.linked,
     },
     {
-      title: "Start lsimd on the rig",
+      title: "Start mmld on the rig",
       body: (
         <>
-          <code>lsim rig deploy --source emulator</code>, then <code>lsim open</code> on this Mac.
+          <code>mml rig deploy --source emulator</code>, then <code>mml open</code> on this Mac.
         </>
       ),
       done: seen.linked,

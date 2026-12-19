@@ -2,7 +2,7 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 /**
  * How many Macs one rig serves: one rig and two Macs, three machines in all. A
- * starting point, not a design limit; `lsim pin` and `lsimd` both take `--max-macs`.
+ * starting point, not a design limit; `mml pin` and `mmld` both take `--max-macs`.
  */
 export const DEFAULT_MAX_MACS = 2;
 

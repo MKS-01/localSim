@@ -3,15 +3,10 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { connect } from "node:net";
 import { cpus, homedir, loadavg } from "node:os";
 import { join } from "node:path";
-import { readHostMemory } from "@localsim/devices/host";
-import { DeviceList, Hello } from "@localsim/protocol";
-import { sshShell } from "@localsim/provision";
-import {
-  DEFAULT_MAX_MACS,
-  fingerprint,
-  identityScript,
-  mtlsClientOptions,
-} from "@localsim/security";
+import { readHostMemory } from "@mml/devices/host";
+import { DeviceList, Hello } from "@mml/protocol";
+import { sshShell } from "@mml/provision";
+import { DEFAULT_MAX_MACS, fingerprint, identityScript, mtlsClientOptions } from "@mml/security";
 import { createProxy } from "../proxy/server.ts";
 import { interactive } from "../theme.ts";
 import type { RigLink } from "../ui/home.tsx";
@@ -42,12 +37,8 @@ export function thisMac(home = LOCAL_HOME): string {
   return existsSync(file) ? readFileSync(file, "utf8").trim() || "primary" : "primary";
 }
 
-/** How many Macs one rig serves: the flag, else LSIM_MAX_MACS (old name LSIM_MAX_PRIMARIES
- * still works), else the default of two. */
-export function maxMacs(
-  flag?: number,
-  env = process.env.LSIM_MAX_MACS ?? process.env.LSIM_MAX_PRIMARIES,
-): number {
+/** How many Macs one rig serves: the flag, else MML_MAX_MACS, else the default of two. */
+export function maxMacs(flag?: number, env = process.env.MML_MAX_MACS): number {
   const n = flag ?? (env ? Number(env) : DEFAULT_MAX_MACS);
   if (!Number.isInteger(n) || n < 1 || n > 8) {
     throw new Error("--max-macs takes a whole number from 1 to 8");
@@ -114,8 +105,8 @@ async function must(rig: string, command: string): Promise<string> {
 }
 
 /**
- * lsim pin: swap TLS certificates. Each side makes its own key where it lives and only
- * certificates cross, over the SSH link `lsim pair` set up. Pairing and rig setup run this
+ * mml pin: swap TLS certificates. Each side makes its own key where it lives and only
+ * certificates cross, over the SSH link `mml pair` set up. Pairing and rig setup run this
  * themselves; by hand it adds an address (--lan) or renames this Mac.
  */
 export async function pinCommand(
@@ -167,7 +158,7 @@ export async function pinCommand(
           );
           if (held.trim() && held.trim() !== macCert.trim()) {
             throw new Error(
-              `Another Mac is already pinned to ${rig} as ${name}. Name this one: lsim pin --as <callsign>`,
+              `Another Mac is already pinned to ${rig} as ${name}. Name this one: mml pin --as <callsign>`,
             );
           }
           isNew = !held.trim();
@@ -179,7 +170,7 @@ export async function pinCommand(
             .filter((f) => f.endsWith(".crt"));
           if (!pinned.includes(`${name}.crt`) && pinned.length >= limit) {
             throw new Error(
-              `${rig} already serves ${pinned.length} Mac${pinned.length === 1 ? "" : "s"}, the most it is set to. Raise it with lsim pin --max-macs <n> and lsim rig deploy --max-macs <n>.`,
+              `${rig} already serves ${pinned.length} Mac${pinned.length === 1 ? "" : "s"}, the most it is set to. Raise it with mml pin --max-macs <n> and mml rig deploy --max-macs <n>.`,
             );
           }
           return `key in ~/.lsim, as ${name}`;
@@ -227,16 +218,16 @@ export async function pinCommand(
         `${name.padEnd(10)} ${await fingerprint(macCert)}`,
         // A new address changes the rig's certificate, and a Mac pinned to the old one stops matching.
         ...(rigCertBefore.trim() && rigCertBefore.trim() !== rigCert.trim()
-          ? [`The rig's certificate changed: run lsim pin on each other Mac pinned to ${rig}.`]
+          ? [`The rig's certificate changed: run mml pin on each other Mac pinned to ${rig}.`]
           : []),
-        // lsimd reads the pinned Macs when it starts.
-        ...(isNew ? ["Next: lsim rig deploy, so lsimd lets this Mac in."] : []),
+        // mmld reads the pinned Macs when it starts.
+        ...(isNew ? ["Next: mml rig deploy, so mmld lets this Mac in."] : []),
       ],
     }),
   );
 }
 
-/** lsim rig deploy: copy the tracked source to the rig and (re)start lsimd as _lsim. */
+/** mml rig deploy: copy the tracked source to the rig and (re)start mmld as _lsim. */
 export async function deployCommand(
   rig: string,
   source: string,
@@ -256,7 +247,7 @@ export async function deployCommand(
           via = linkVia(ip);
           if (via !== "Thunderbolt" && !lan) {
             throw new Error(
-              `This Mac reaches ${rig} over ${via}, not Thunderbolt. lsimd listens on Thunderbolt only unless you opt in: lsim rig deploy --lan`,
+              `This Mac reaches ${rig} over ${via}, not Thunderbolt. mmld listens on Thunderbolt only unless you opt in: mml rig deploy --lan`,
             );
           }
           return `via ${via}`;
@@ -307,7 +298,7 @@ export async function deployCommand(
         run: async () => {
           // xcode-select may still point at the Command Line Tools, and changing it needs sudo.
           const { stdout } = await sshShell(rig).run(
-            `test -d ${XCODE} && cd ${RIG_CODE}/native/lsim-helper && ` +
+            `test -d ${XCODE} && cd ${RIG_CODE}/native/mml-helper && ` +
               `DEVELOPER_DIR=${XCODE} swift build -c release 2>&1 | tail -1 || echo "no Xcode"`,
           );
           if (stdout.includes("no Xcode")) return "skipped: no Xcode, so no iOS simulators";
@@ -318,7 +309,7 @@ export async function deployCommand(
         },
       },
       {
-        title: "Stop the old lsimd",
+        title: "Stop the old mmld",
         run: async () => {
           await sshShell(rig).run(`${AS_LSIM} pkill -f 'apps/daemon/src/index.ts' ; sleep 1`);
           return "stopped";
@@ -326,8 +317,8 @@ export async function deployCommand(
       },
       {
         title: lan
-          ? "Start lsimd as _lsim, on Thunderbolt and the local network (--lan)"
-          : "Start lsimd as _lsim, on Thunderbolt only",
+          ? "Start mmld as _lsim, on Thunderbolt and the local network (--lan)"
+          : "Start mmld as _lsim, on Thunderbolt only",
         run: async () => {
           // With --lan, every address the rig's certificate names, so a Mac on Thunderbolt and
           // one on the network both reach it. Without it, only the address dialled now.
@@ -337,7 +328,7 @@ export async function deployCommand(
             `cd /tmp && ${AS_LSIM} /bin/sh -c "(cd ${RIG_CODE} && trap '' HUP && ` +
             `HOME=/var/lsim PATH=/opt/homebrew/bin:/usr/bin:/bin exec /opt/homebrew/bin/bun apps/daemon/src/index.ts ` +
             `${binds.map((b) => `--bind ${b}`).join(" ")}${lan ? " --lan" : ""} --max-macs ${limit} --port ${PORT} --home ${RIG_HOME} --rig ${rig} --source ${source}) ` +
-            `</dev/null >/var/lsim/lsimd.log 2>&1 &"`;
+            `</dev/null >/var/lsim/mmld.log 2>&1 &"`;
           await must(rig, start);
           await Bun.sleep(1500);
           return via === "Thunderbolt" ? `${ip}:${PORT}` : `${via}, port ${PORT}`;
@@ -346,20 +337,20 @@ export async function deployCommand(
     ],
     async () => ({
       tone: "success",
-      title: "lsimd is running · last log lines",
-      lines: (await must(rig, `${AS_LSIM} tail -3 /var/lsim/lsimd.log`)).trim().split("\n"),
+      title: "mmld is running · last log lines",
+      lines: (await must(rig, `${AS_LSIM} tail -3 /var/lsim/mmld.log`)).trim().split("\n"),
     }),
   );
 }
 
-/** lsim open: the loopback proxy to the rig, with the viewer. Prints a single-use URL. */
+/** mml open: the loopback proxy to the rig, with the viewer. Prints a single-use URL. */
 export async function openCommand(rig: string, port: number): Promise<number> {
   const { ip, rigUrl, tls } = await pinnedLink(rig);
   const via = linkVia(ip);
   await certCoversAddress(rig, rigUrl, tls, via);
   if (!(await portFree(port))) {
     throw new Error(
-      `Port ${port} is busy: lsim open is probably already running. Stop it, or use --port.`,
+      `Port ${port} is busy: mml open is probably already running. Stop it, or use --port.`,
     );
   }
   const proxy = createProxy({
@@ -406,11 +397,11 @@ export async function openCommand(rig: string, port: number): Promise<number> {
   return 0;
 }
 
-/** The rig's lsimd URL and this Mac's mTLS client options, once the two are pinned. */
+/** The rig's mmld URL and this Mac's mTLS client options, once the two are pinned. */
 async function pinnedLink(rig: string) {
   const ip = await rigAddress(rig);
   const rigCertPath = join(LOCAL_HOME, "rigs", `${rig}.crt`);
-  if (!existsSync(rigCertPath)) throw new Error(`${rig} is not pinned yet: run lsim pair first.`);
+  if (!existsSync(rigCertPath)) throw new Error(`${rig} is not pinned yet: run mml pair first.`);
   const self = {
     key: readFileSync(join(LOCAL_HOME, "identity.key"), "utf8"),
     cert: readFileSync(join(LOCAL_HOME, "identity.crt"), "utf8"),
@@ -438,10 +429,10 @@ async function certCoversAddress(
   } catch (e) {
     if (/ALTNAME|altname|Hostname\/IP does not match/i.test((e as Error).message)) {
       throw new Error(
-        `${rig}'s certificate doesn't name the address you reach it at over ${via}. Run lsim pin --lan, then lsim rig deploy --lan.`,
+        `${rig}'s certificate doesn't name the address you reach it at over ${via}. Run mml pin --lan, then mml rig deploy --lan.`,
       );
     }
-    // Any other failure (rig asleep, lsimd stopped) is shown live once the viewer is up.
+    // Any other failure (rig asleep, mmld stopped) is shown live once the viewer is up.
   }
 }
 
@@ -456,7 +447,7 @@ async function localHost() {
 
 export const isPinned = (rig: string) => existsSync(join(LOCAL_HOME, "rigs", `${rig}.crt`));
 
-/** lsimd over mTLS first; failing that, whether the rig answers SSH at all. */
+/** mmld over mTLS first; failing that, whether the rig answers SSH at all. */
 export async function checkRig(rig: string): Promise<RigLink> {
   if (!isPinned(rig)) return { state: "unpinned" };
   let link: Awaited<ReturnType<typeof pinnedLink>>;

@@ -1,5 +1,5 @@
 {
-  "name": "@localsim/stream",
+  "name": "@mml/stream",
   "private": true,
   "type": "module",
   "description": "Encoder bridge and H.264 framing",

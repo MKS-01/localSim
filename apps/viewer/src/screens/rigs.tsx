@@ -1,4 +1,4 @@
-import type { HostMemory, RigStatus } from "@localsim/protocol";
+import type { HostMemory, RigStatus } from "@mml/protocol";
 import { useCallback, useState } from "react";
 import { getHost, getRig, usePoll } from "../api.ts";
 import { useViewer } from "../store.ts";
@@ -89,7 +89,7 @@ export function RigsScreen({ visible }: { visible: boolean }) {
             <dd title={rig.key}>SHA-256 {short(rig.key)}</dd>
           </div>
           <div>
-            <dt>lsimd</dt>
+            <dt>mmld</dt>
             <dd>
               {rig.version} · up {uptime(rig.uptimeS)}
             </dd>
@@ -113,7 +113,7 @@ export function RigsScreen({ visible }: { visible: boolean }) {
               <div className={m.row}>
                 <MemoryCard
                   title="This Mac"
-                  subtitle="runs lsim and this page"
+                  subtitle="runs mml and this page"
                   memory={host?.memory ?? null}
                   cpu={host?.cpu ?? null}
                 />
@@ -156,8 +156,8 @@ export function RigsScreen({ visible }: { visible: boolean }) {
               </table>
             </div>
             <p className={s.dim}>
-              Pairing by six-digit comparison arrives in M1; today <code>lsim pin</code> pins the
-              two Macs.
+              Pairing by six-digit comparison arrives in M1; today <code>mml pin</code> pins the two
+              Macs.
             </p>
           </section>
 

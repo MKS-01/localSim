@@ -19,8 +19,8 @@ import {
   OpenError,
   type RawFrame,
   type Sampler,
-} from "@localsim/devices";
-import { readHostMemory } from "@localsim/devices/host";
+} from "@mml/devices";
+import { readHostMemory } from "@mml/devices/host";
 import {
   type ActionReply,
   type Activity,
@@ -37,14 +37,9 @@ import {
   parseControl,
   type RigStatus,
   type Workload,
-} from "@localsim/protocol";
-import {
-  DEFAULT_MAX_MACS,
-  fingerprint,
-  type Identity,
-  mtlsServerOptions,
-} from "@localsim/security";
-import type { EncodedFrame } from "@localsim/stream";
+} from "@mml/protocol";
+import { DEFAULT_MAX_MACS, fingerprint, type Identity, mtlsServerOptions } from "@mml/security";
+import type { EncodedFrame } from "@mml/stream";
 import type { Server, ServerWebSocket } from "bun";
 import type { Audit } from "./audit/log.ts";
 
@@ -142,11 +137,11 @@ export function assertLinkAllowed(
     (addrs ?? []).some((a) => a.address === bind),
   )?.[0];
   // Network addresses stay out of messages and logs; only the interface is named.
-  if (!owner) throw new Error("lsimd: the bind address is not an address of this Mac");
+  if (!owner) throw new Error("mmld: the bind address is not an address of this Mac");
   if (owner === "lo0" || owner.startsWith("bridge")) return;
   if (!lan) {
     throw new Error(
-      `lsimd: the bind address is on ${owner}, the local network, not Thunderbolt; start with --lan to allow it`,
+      `mmld: the bind address is on ${owner}, the local network, not Thunderbolt; start with --lan to allow it`,
     );
   }
 }
@@ -157,9 +152,9 @@ export const MAX_BUFFERED_BYTES = 512 * 1024;
 /** Refuses anything that would listen beyond one interface. */
 export function assertSingleInterface(bind: string): void {
   if (WILDCARDS.has(bind)) {
-    throw new Error(`lsimd: refusing to listen on every interface (${bind})`);
+    throw new Error(`mmld: refusing to listen on every interface (${bind})`);
   }
-  if (isIP(bind) === 0) throw new Error(`lsimd: bind must be an IP address, got "${bind}"`);
+  if (isIP(bind) === 0) throw new Error(`mmld: bind must be an IP address, got "${bind}"`);
 }
 
 interface Viewer {
@@ -221,13 +216,13 @@ export function sendFrame(ws: ServerWebSocket<Viewer>, key: boolean, bytes: Uint
   return true;
 }
 
-/** The most addresses one lsimd listens on: Thunderbolt plus a few network ports. */
+/** The most addresses one mmld listens on: Thunderbolt plus a few network ports. */
 export const MAX_LISTENERS = 4;
 
 export function createDaemon(opts: DaemonOptions) {
   const binds = [...new Set(typeof opts.bind === "string" ? [opts.bind] : opts.bind)];
   if (binds.length === 0 || binds.length > MAX_LISTENERS) {
-    throw new Error(`lsimd: between 1 and ${MAX_LISTENERS} bind addresses, got ${binds.length}`);
+    throw new Error(`mmld: between 1 and ${MAX_LISTENERS} bind addresses, got ${binds.length}`);
   }
   for (const bind of binds) {
     assertSingleInterface(bind);
@@ -236,7 +231,7 @@ export function createDaemon(opts: DaemonOptions) {
   const maxMacs = opts.maxMacs ?? DEFAULT_MAX_MACS;
   if (opts.pinnedPeers.length > maxMacs) {
     throw new Error(
-      `lsimd: ${opts.pinnedPeers.length} Macs are pinned but this rig serves ${maxMacs}; raise it with --max-macs or unpin one`,
+      `mmld: ${opts.pinnedPeers.length} Macs are pinned but this rig serves ${maxMacs}; raise it with --max-macs or unpin one`,
     );
   }
   // A Mac names itself so the audit log can say which Mac acted. It is a label from a
@@ -252,7 +247,7 @@ export function createDaemon(opts: DaemonOptions) {
   };
   const hello: Hello = {
     protocol: PROTOCOL_VERSION,
-    daemon: "lsimd",
+    daemon: "mmld",
     version: opts.version,
     rig: opts.rig,
   };
@@ -322,7 +317,7 @@ export function createDaemon(opts: DaemonOptions) {
         }
       })().catch((e) => {
         const why = (e as Error).message;
-        console.error(`lsimd: video source stopped: ${why}`);
+        console.error(`mmld: video source stopped: ${why}`);
         // Say so on the page too: a stream that just goes quiet looks like a hang.
         if (!feed.open) return;
         const text = `The rig stopped sending video${live.avd ? ` for ${live.avd}` : ""}: ${why}`;
@@ -340,7 +335,7 @@ export function createDaemon(opts: DaemonOptions) {
           }
           feed.pending.push(line);
         }
-      })().catch((e) => console.error(`lsimd: log source stopped: ${(e as Error).message}`));
+      })().catch((e) => console.error(`mmld: log source stopped: ${(e as Error).message}`));
     }
     return feed;
   }
@@ -488,7 +483,7 @@ export function createDaemon(opts: DaemonOptions) {
       ...r,
       stream: feeds.has(r.id) ? streamOf(feeds.get(r.id)) : null,
     }));
-    // Everything that is not a device: macOS, lsimd, adb. One row, so no process is named.
+    // Everything that is not a device: macOS, mmld, adb. One row, so no process is named.
     const used = cap?.memory
       ? cap.memory.appBytes + cap.memory.wiredBytes + cap.memory.compressedBytes
       : null;

@@ -4,7 +4,7 @@ import { withLowLatencyVui } from "./sps.ts";
 /**
  * scrcpy-server is the phone's own encoder and input injector. Its wire format changes
  * between versions and the two ends must match exactly, so the version is pinned here
- * with this parser, and `lsim rig setup` refuses a file with any other SHA-256.
+ * with this parser, and `mml rig setup` refuses a file with any other SHA-256.
  */
 export const SCRCPY_VERSION = "5.1";
 export const SCRCPY_SHA256 = "7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739";

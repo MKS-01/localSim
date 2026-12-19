@@ -1,4 +1,4 @@
-import type { Activity, RigStatus } from "@localsim/protocol";
+import type { Activity, RigStatus } from "@mml/protocol";
 import { useCallback, useState } from "react";
 import { getActivity, getRig, usePoll } from "../api.ts";
 import { useViewer } from "../store.ts";

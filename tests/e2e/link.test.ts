@@ -1,8 +1,8 @@
-// End to end on loopback: browser-style client -> lsim proxy -> lsimd over pinned mTLS.
+// End to end on loopback: browser-style client -> mml proxy -> mmld over pinned mTLS.
 // Lives outside apps/ because it is the one place both apps meet.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mtlsClientOptions } from "@localsim/security";
-import { testIdentities } from "@localsim/security/testing";
+import { mtlsClientOptions } from "@mml/security";
+import { testIdentities } from "@mml/security/testing";
 import { createProxy } from "../../apps/cli/src/proxy/server.ts";
 import { createDaemon } from "../../apps/daemon/src/server.ts";
 
@@ -34,7 +34,7 @@ afterAll(() => {
   ids.cleanup();
 });
 
-test("a logged-in browser reaches lsimd's hello and stream through the proxy", async () => {
+test("a logged-in browser reaches mmld's hello and stream through the proxy", async () => {
   const login = await fetch(proxy.launchUrl(), { redirect: "manual" });
   const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
   const host = `127.0.0.1:${proxy.server.port}`;
@@ -42,7 +42,7 @@ test("a logged-in browser reaches lsimd's hello and stream through the proxy", a
   const hello = await fetch(`http://${host}/api/hello`, { headers: { cookie } });
   expect(await hello.json()).toEqual({
     protocol: 1,
-    daemon: "lsimd",
+    daemon: "mmld",
     version: "0.0.0",
     rig: "rig-alpha",
   });
@@ -59,7 +59,7 @@ test("a logged-in browser reaches lsimd's hello and stream through the proxy", a
   ws.close();
 });
 
-test("a proxy holding an unpaired identity cannot reach lsimd", async () => {
+test("a proxy holding an unpaired identity cannot reach mmld", async () => {
   const bravo = ids.make("bravo");
   const rogue = createProxy({
     port: 0,

@@ -1,5 +1,5 @@
 {
-  "name": "@localsim/devices",
+  "name": "@mml/devices",
   "private": true,
   "type": "module",
   "description": "Device adapter port and platform adapters",
@@ -11,8 +11,8 @@
     "check": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@localsim/protocol": "workspace:*",
-    "@localsim/stream": "workspace:*",
+    "@mml/protocol": "workspace:*",
+    "@mml/stream": "workspace:*",
     "@grpc/grpc-js": "^1.14.7",
     "@grpc/proto-loader": "^0.8.1"
   }

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/localsim-mark.svg" alt="localSim" width="96" height="96">
+  <img src="docs/media/mac-mobile-lab-mark.svg" alt="localSim" width="96" height="96">
 </p>
 
 <h1 align="center">localSim</h1>

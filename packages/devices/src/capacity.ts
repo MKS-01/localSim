@@ -1,9 +1,9 @@
-import type { Capacity, DeviceMemory, MemoryPressure } from "@localsim/protocol";
+import type { Capacity, DeviceMemory, MemoryPressure } from "@mml/protocol";
 
 const GIB = 1024 ** 3;
 // Assumed until measured on the rig; the sum is in docs/PLAN.md. Memory pressure, read
 // separately, overrides these whenever the kernel disagrees.
-export const BASELINE_BYTES = 4 * GIB; // macOS and lsimd at idle
+export const BASELINE_BYTES = 4 * GIB; // macOS and mmld at idle
 export const OVERHEAD_BYTES = Math.round(1.3 * GIB); // QEMU, GPU buffers, encoder, on top of AVD RAM
 export const RESERVE_BYTES = 8 * GIB; // what a Gradle build needs beside the devices
 

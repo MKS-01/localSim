@@ -1,4 +1,4 @@
-import { LIMITS, type LogLine } from "@localsim/protocol";
+import { LIMITS, type LogLine } from "@mml/protocol";
 
 const LEVELS: Record<string, LogLine["level"]> = {
   Debug: "D",

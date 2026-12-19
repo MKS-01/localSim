@@ -1,4 +1,4 @@
-import type { StepReport } from "@localsim/provision";
+import type { StepReport } from "@mml/provision";
 
 const MARK: Record<StepReport["outcome"]["status"], string> = {
   ok: "✓",

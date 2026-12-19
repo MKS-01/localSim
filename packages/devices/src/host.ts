@@ -1,5 +1,5 @@
 import { totalmem } from "node:os";
-import type { HostMemory, MemoryPressure } from "@localsim/protocol";
+import type { HostMemory, MemoryPressure } from "@mml/protocol";
 
 /** kern.memorystatus_vm_pressure_level: 1 normal, 2 warn, 4 critical. */
 const PRESSURE: Record<string, MemoryPressure> = { "1": "normal", "2": "warn", "4": "critical" };

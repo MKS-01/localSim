@@ -22,7 +22,7 @@ export const LIMITS = {
 /** GET /v1/hello: who the daemon is. Machines are named by callsign, never hostname. */
 export const Hello = z.strictObject({
   protocol: z.literal(PROTOCOL_VERSION),
-  daemon: z.literal("lsimd"),
+  daemon: z.literal("mmld"),
   version: z.string().max(32),
   rig: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
 });
@@ -123,7 +123,7 @@ export type DeviceMemory = z.infer<typeof DeviceMemory>;
 
 const Percent = z.number().min(0).max(6400);
 
-/** One thing on the rig that localSim runs. Nothing else on the Mac is ever named. */
+/** One thing on the rig that mac-mobile-lab runs. Nothing else on the Mac is ever named. */
 export const Workload = z.strictObject({
   /** An AVD name, "usb-<8 hex>", "build" or "system". Never a serial or a process name. */
   id: z.string().max(64),
@@ -206,7 +206,7 @@ export const RigStatus = z.strictObject({
   cpu: z.number().min(0).max(1),
   memUsedBytes: z.number().int().nonnegative(),
   memTotalBytes: z.number().int().nonnegative(),
-  /** Added in M0 step 5; absent from an older lsimd. */
+  /** Added in M0 step 5; absent from an older mmld. */
   memory: HostMemory.optional(),
   emulators: z.array(DeviceMemory).max(64).optional(),
   peers: z.array(z.strictObject({ name: Callsign, key: Fingerprint })).max(32),

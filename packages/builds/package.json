@@ -1,8 +1,8 @@
 {
-  "name": "@localsim/builds",
+  "name": "@mml/builds",
   "private": true,
   "type": "module",
-  "description": "lsim.toml recipes, source sync, build runner, artifacts",
+  "description": "mml.toml recipes, source sync, build runner, artifacts",
   "exports": {
     ".": "./src/index.ts"
   },

@@ -1,4 +1,4 @@
-import type { Device } from "@localsim/protocol";
+import type { Device } from "@mml/protocol";
 import { useEffect, useRef, useState } from "react";
 import { type DeviceAction, deviceAction, installBuild, MAX_BUILD_BYTES } from "../api.ts";
 import { ApkIcon, InstallIcon, PlayIcon, RefreshIcon, StopIcon, UploadIcon } from "../icons.tsx";
@@ -39,7 +39,7 @@ export async function openDevice(avd: string) {
 
 /** When each boot or stop started, so a card remounted by navigation keeps its clock. */
 const startedAt = new Map<string, number>();
-/** lsimd gives up on a boot after this long (packages/devices bootTimeoutMs). */
+/** mmld gives up on a boot after this long (packages/devices bootTimeoutMs). */
 const BOOT_LIMIT_S = 180;
 
 const isIos = (d: Device) => d.platform === "ios";
@@ -49,7 +49,7 @@ function bootPhase(d: Device, s: number): string {
   if (s < 8) return `Starting the ${kindWord(d)}`;
   if (s < 45) return `${isIos(d) ? "iOS" : "Android"} is booting`;
   if (s < 120) return "Still booting: a first boot can take two minutes";
-  return `Taking longer than usual. lsimd stops trying at ${BOOT_LIMIT_S / 60} minutes`;
+  return `Taking longer than usual. mmld stops trying at ${BOOT_LIMIT_S / 60} minutes`;
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -101,7 +101,7 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
       ? { ...STATE.running, label: "connected" }
       : { ...STATE.off, label: "unavailable" }
     : STATE[d.state];
-  // lsimd asks before a boot past comfortable: the question waits here for a yes or no.
+  // mmld asks before a boot past comfortable: the question waits here for a yes or no.
   const [ask, setAsk] = useState<string | null>(null);
   const act = async (action: DeviceAction, confirm = false) => {
     setBusy(action);
@@ -130,7 +130,7 @@ function DeviceCard({ d, refresh }: { d: Device; refresh: () => void }) {
     } else if (prev.current === "booting" && d.state === "off") {
       notify(
         false,
-        `${d.name} did not finish booting, so lsimd stopped it. Try Boot again; if it fails twice, run lsim doctor.`,
+        `${d.name} did not finish booting, so mmld stopped it. Try Boot again; if it fails twice, run mml doctor.`,
       );
     }
     prev.current = d.state;
@@ -426,7 +426,7 @@ function Install({ devices }: { devices: Device[] }) {
       ? fits
         ? `Boot an ${fits === "ios" ? "iOS simulator" : "Android device"} first: this build installs only there.`
         : "Boot a device first: a build installs only on a running device."
-      : "Up to 512 MB. The build goes through this Mac's lsim proxy to the rig, installs as _lsim, and is audited.";
+      : "Up to 512 MB. The build goes through this Mac's mml proxy to the rig, installs as _lsim, and is audited.";
 
   return (
     <section aria-labelledby="install-h" className={s.section}>
@@ -574,17 +574,17 @@ export function DevicesScreen({
       <Problem
         art={<EmptyDeviceArt />}
         title="No devices on the rig yet"
-        text={`${rig} is linked, but lsimd lists no devices.`}
+        text={`${rig} is linked, but mmld lists no devices.`}
         steps={[
           <>
-            Serve the rig's devices: <code>lsim rig deploy --source emulator</code>
+            Serve the rig's devices: <code>mml rig deploy --source emulator</code>
           </>,
           <>
-            For iOS, install Xcode on the rig, then run <code>lsim doctor</code>.
+            For iOS, install Xcode on the rig, then run <code>mml doctor</code>.
           </>,
           <>
             No AVD yet? Create one on the rig as _lsim with <code>avdmanager create avd</code>,
-            using the system image <code>lsim rig setup</code> installed.
+            using the system image <code>mml rig setup</code> installed.
           </>,
         ]}
       />

@@ -1,4 +1,4 @@
-import { type EncodedFrame, SCRCPY_VERSION, ScrcpyVideo } from "@localsim/stream";
+import { type EncodedFrame, SCRCPY_VERSION, ScrcpyVideo } from "@mml/stream";
 import { adbRun } from "./adb.ts";
 
 const DEVICE_JAR = "/data/local/tmp/lsim-scrcpy.jar";

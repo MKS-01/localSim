@@ -7,7 +7,7 @@ const PAGE = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>localSim</title>
+    <title>mac-mobile-lab</title>
     <link rel="stylesheet" href="/main.css" />
     <style>
       .boot { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--dim); font-family: var(--font-body); font-size: 13px; }
@@ -20,7 +20,7 @@ const PAGE = `<!doctype html>
   <body>
     <div id="root">
       <div class="boot" role="status">
-        <b>localSim</b>
+        <b>mac-mobile-lab</b>
         <svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
           <circle cx="8" cy="8" r="6.5" stroke="var(--line)" />
           <path d="M8 1.5 a6.5 6.5 0 0 1 6.5 6.5" stroke="var(--accent)" />
@@ -35,7 +35,7 @@ const PAGE = `<!doctype html>
 
 /** Bundles the viewer in memory: the page, its CSS, and the stream worker. */
 export async function buildViewer(): Promise<Assets> {
-  const root = dirname(Bun.resolveSync("@localsim/viewer/main", import.meta.dir));
+  const root = dirname(Bun.resolveSync("@mml/viewer/main", import.meta.dir));
   const result = await Bun.build({
     entrypoints: [join(root, "main.tsx"), join(root, "stream/worker.ts")],
     target: "browser",

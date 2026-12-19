@@ -103,7 +103,7 @@ describe("simulators", () => {
 
 // The checks use macOS's own zipinfo, bsdtar and plutil, as the rig does.
 describe.if(process.platform === "darwin")("unpackApp", () => {
-  const root = mkdtempSync(join(tmpdir(), "lsim-app-"));
+  const root = mkdtempSync(join(tmpdir(), "mml-app-"));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
   const build = (name: string, platform: string, extra?: (app: string) => void) => {
     const src = join(root, name);

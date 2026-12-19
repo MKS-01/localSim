@@ -2,7 +2,7 @@ import { Box, renderToString, Text } from "ink";
 import type { ReactNode } from "react";
 import { theme } from "../theme.ts";
 
-/** Pieces every lsim screen shares (variant B on the CLI canvas). */
+/** Pieces every mml screen shares (variant B on the CLI canvas). */
 
 export const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
@@ -11,14 +11,14 @@ export const width = () => Math.min(100, process.stdout.columns || 100);
 export const secs = (ms: number) =>
   ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms / 1000)}s`;
 
-/** The framed panel: `lsim <command>` on the left, context on the right. */
+/** The framed panel: `mml <command>` on the left, context on the right. */
 export function Frame(p: { command: string; right?: string; children?: ReactNode }) {
   return (
     <Box borderStyle="round" borderColor={theme.line} flexDirection="column" paddingX={1}>
       <Box justifyContent="space-between" gap={2}>
         <Text>
           <Text color={theme.accent} bold>
-            lsim
+            mml
           </Text>{" "}
           <Text bold>{p.command}</Text>
         </Text>

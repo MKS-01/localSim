@@ -1,10 +1,10 @@
-// Native side of localSim: a simulator's screen, input and usage. lsimd runs it as a
+// Native side of mac-mobile-lab: a simulator's screen, input and usage. mmld runs it as a
 // subprocess; nothing links against it. Messages here never name a user, path or host.
 import Foundation
 import SimBridge
 
 func note(_ text: String) {
-    FileHandle.standardError.write(Data("lsim-helper: \(text)\n".utf8))
+    FileHandle.standardError.write(Data("mml-helper: \(text)\n".utf8))
 }
 
 func die(_ text: String) -> Never {
@@ -45,10 +45,10 @@ case "sim" where args.count >= 3:
     } catch {
         // Only our own words: CoreSimulator's can carry paths.
         let e = error as NSError
-        die(e.domain == "lsim" ? e.localizedDescription : "\(e.domain) error \(e.code)")
+        die(e.domain == "mml" ? e.localizedDescription : "\(e.domain) error \(e.code)")
     }
 case "usage":
     usage(Array(args.dropFirst(2)))
 default:
-    die("usage: lsim-helper sim <udid> [--box n] [--bitrate n] | usage <udid>…")
+    die("usage: mml-helper sim <udid> [--box n] [--bitrate n] | usage <udid>…")
 }

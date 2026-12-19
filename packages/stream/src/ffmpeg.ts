@@ -7,7 +7,7 @@ export interface EncoderOptions {
   keyInterval: number;
 }
 
-/** The longest gap between key frames, however few frames are sent. lsim-helper uses the same. */
+/** The longest gap between key frames, however few frames are sent. mml-helper uses the same. */
 const KEY_SECONDS = 5;
 
 export const DEFAULT_ENCODER: EncoderOptions = { fps: 60, bitrateMbps: 8, keyInterval: 60 };

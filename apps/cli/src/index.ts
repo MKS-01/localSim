@@ -16,7 +16,7 @@ interface Opts {
   lan: boolean;
   /** This Mac's name to the rig, for a second Mac pinned to the same one. */
   as?: string;
-  /** How many Macs the rig serves; default 2 (LSIM_MAX_MACS overrides). */
+  /** How many Macs the rig serves; default 2 (MML_MAX_MACS overrides). */
   maxMacs?: number;
   /** scan: write the rig into ~/.ssh/config, as this account on the rig. */
   write: boolean;
@@ -49,7 +49,7 @@ async function guarded(command: CommandName, o: Opts): Promise<number> {
   try {
     return await run(command, o);
   } catch (e) {
-    printError(`lsim ${command} failed`, (e as Error).message);
+    printError(`mml ${command} failed`, (e as Error).message);
     return 1;
   }
 }
@@ -77,7 +77,7 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
   });
   const o: Opts = {
-    rig: values.rig ?? process.env.LSIM_RIG ?? "rig-alpha",
+    rig: values.rig ?? process.env.MML_RIG ?? "rig-alpha",
     source: values.source,
     port: Number(values.port),
     lan: values.lan,
@@ -111,7 +111,7 @@ async function main(argv: string[]): Promise<number> {
   if (isCommand(command)) return guarded(command, o);
   printError(
     `unknown command: ${command}`,
-    "lsim --help lists the commands; lsim alone opens a menu.",
+    "mml --help lists the commands; mml alone opens a menu.",
   );
   return 2;
 }

@@ -13,7 +13,7 @@ const NO_TLS_BELOW_1_3 =
   constants.SSL_OP_NO_TLSv1 | constants.SSL_OP_NO_TLSv1_1 | constants.SSL_OP_NO_TLSv1_2;
 
 /**
- * Server TLS options for lsimd: mutual TLS 1.3, and only the pinned peers' certificates
+ * Server TLS options for mmld: mutual TLS 1.3, and only the pinned peers' certificates
  * are trusted. Passing `ca` replaces the public root store, so a cert from a public CA
  * is refused too.
  */

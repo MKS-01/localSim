@@ -1,4 +1,4 @@
-import type { HostMemory, MemoryPressure } from "@localsim/protocol";
+import type { HostMemory, MemoryPressure } from "@mml/protocol";
 import type { CSSProperties } from "react";
 import { StatusIcon, type StatusKind } from "./art.tsx";
 import s from "./memory.module.css";

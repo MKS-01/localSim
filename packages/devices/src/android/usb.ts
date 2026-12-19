@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import type { Device } from "@localsim/protocol";
+import type { Device } from "@mml/protocol";
 import { type DeviceManager, type DeviceSession, OpenError } from "../port.ts";
 import { type ActionResult, adbRun, appArgs, openUrlArgs } from "./adb.ts";
 import { logcatLines } from "./logcat.ts";
@@ -125,9 +125,9 @@ export function usbDevices(o: UsbOptions): DeviceManager {
       const p = await find(id);
       if (!p || p.state !== "device") return null;
       if (!existsSync(o.jar))
-        throw new OpenError("The rig has no scrcpy-server. Run lsim rig setup.");
+        throw new OpenError("The rig has no scrcpy-server. Run mml rig setup.");
       const s = await startScrcpy({ adb, serial: p.serial, jar: o.jar, box: o.box }).catch((e) => {
-        console.error(`lsimd: could not mirror a phone: ${(e as Error).message}`);
+        console.error(`mmld: could not mirror a phone: ${(e as Error).message}`);
         throw new OpenError("Could not start mirroring the phone. Replug it and try again.");
       });
       return {

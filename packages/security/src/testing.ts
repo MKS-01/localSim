@@ -8,7 +8,7 @@ import type { Identity } from "./mtls.ts";
  * Test-only: real identities live in the Keychain (M1).
  */
 export function testIdentities() {
-  const dir = mkdtempSync(join(tmpdir(), "lsim-test-ids-"));
+  const dir = mkdtempSync(join(tmpdir(), "mml-test-ids-"));
   return {
     make(callsign: string): Identity {
       const key = join(dir, `${callsign}.key`);

@@ -1,4 +1,4 @@
-import type { Device } from "@localsim/protocol";
+import type { Device } from "@mml/protocol";
 import type { ActionResult, AppAction } from "../android/adb.ts";
 
 export interface Simulator {

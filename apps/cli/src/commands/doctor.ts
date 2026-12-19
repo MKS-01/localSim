@@ -1,18 +1,12 @@
-import {
-  assertReachable,
-  DEFAULT_SYSTEM_IMAGE,
-  doctor,
-  rigSteps,
-  sshShell,
-} from "@localsim/provision";
+import { assertReachable, DEFAULT_SYSTEM_IMAGE, doctor, rigSteps, sshShell } from "@mml/provision";
 import { interactive } from "../theme.ts";
 import { showProvision } from "../ui/provision-panel.tsx";
 import { exitCode, formatReport } from "./report.ts";
 
 const verdict = (code: number) =>
-  code === 0 ? "Rig ready." : "Not ready yet: lsim rig setup fixes the ✗ items.";
+  code === 0 ? "Rig ready." : "Not ready yet: mml rig setup fixes the ✗ items.";
 
-/** lsim doctor: check the rig, change nothing. */
+/** mml doctor: check the rig, change nothing. */
 export async function doctorCommand(rig: string): Promise<number> {
   const sh = sshShell(rig);
   await assertReachable(sh);

@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "lsim-helper",
+    name: "mml-helper",
     platforms: [.macOS(.v14)],
     targets: [
         // Every private Apple API is behind this one Objective-C target.
         .target(name: "SimBridge"),
         .executableTarget(
-            name: "lsim-helper",
+            name: "mml-helper",
             dependencies: ["SimBridge"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

@@ -1,7 +1,7 @@
 // The stream path, entirely off the main thread: WebSocket -> WebCodecs -> OffscreenCanvas.
 // React never sees a frame; it gets a stats message twice a second.
-import { decodeVideoFrame, parseControl } from "@localsim/protocol";
-import { codecString } from "@localsim/stream/codec";
+import { decodeVideoFrame, parseControl } from "@mml/protocol";
+import { codecString } from "@mml/stream/codec";
 import type {
   InputMessage,
   ResyncRequest,

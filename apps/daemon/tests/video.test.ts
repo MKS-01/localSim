@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { decodeVideoFrame } from "@localsim/protocol";
-import { mtlsClientOptions } from "@localsim/security";
-import { testIdentities } from "@localsim/security/testing";
-import type { EncodedFrame } from "@localsim/stream";
+import { decodeVideoFrame } from "@mml/protocol";
+import { mtlsClientOptions } from "@mml/security";
+import { testIdentities } from "@mml/security/testing";
+import type { EncodedFrame } from "@mml/stream";
 import type { ServerWebSocket } from "bun";
 import { createDaemon, MAX_BUFFERED_BYTES, sendFrame } from "../src/server.ts";
 
