@@ -28,7 +28,7 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
 ### Not yet
 
 - The move has not been run on the rig.
-- The local folder and parts of the plan canvas still have the old name. The GitHub repo is renamed.
+- Parts of the plan canvas still have the old name. The GitHub repo and the local folder are renamed.
 - npm, domains and trademarks were not checked. "Mac" is Apple's trademark.
 
 ## 2026-12-19 · Pairing with a typed code
