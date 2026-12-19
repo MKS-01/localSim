@@ -33,7 +33,7 @@ export function RigOffline({
       <ol>
         <li>Check the Thunderbolt cable between the two Macs, and that the rig is awake.</li>
         <li>
-          First time on this Mac? Pin the two Macs: <code>mml pin</code>
+          First time on this Mac? Pair the two Macs: <code>mml pair</code>
         </li>
         <li>
           Start mmld on the rig: <code>mml rig deploy --source emulator</code>

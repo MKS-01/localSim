@@ -45,7 +45,7 @@ General › Sharing).
 
 ```bash
 git clone https://github.com/MKS-01/mac-mobile-lab && cd mac-mobile-lab
-make install
+make install                        # adds `mml` to ~/.local/bin
 ```
 
 **2. Pair them.** Your Mac shows 6 digits; type them on the spare one.
@@ -58,10 +58,14 @@ mml pair                            # on your Mac
 **3. From your Mac**, set it up and open the dashboard.
 
 ```bash
-mml rig setup                       # installs what the spare Mac needs
+mml rig setup                       # repeat until it says "Rig ready"
 mml rig deploy --source emulator    # starts it
 mml open                            # opens the dashboard
 ```
+
+`mml rig setup` installs most things itself. It stops when a step needs you, such as Homebrew, the
+Android licences or your password, and tells you what to run. With no devices yet, the dashboard
+shows how to create your first emulator.
 
 Stuck? `mml doctor` says what is missing, and `mml` on its own opens a menu of every command.
 

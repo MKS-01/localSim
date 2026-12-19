@@ -42,38 +42,78 @@ has a matching `mml doctor` check.
 
 | Automated                                                             | Manual, once, by the user at the rig                       |
 | --------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Homebrew, Bun, JDK 21, Homebrew rsync, macmon, scrcpy-server (pinned) | Turn on Remote Login (System Settings › General › Sharing) |
-| Android cmdline-tools, emulator, platform-tools, system images, AVDs  | Accept the Android SDK licences; type the sudo password    |
-| The `_mml` standard user that runs builds and emulators              | Sign in with an Apple ID to download Xcode (iOS only)      |
-| `pmset` so the rig doesn't sleep on power with the lid closed         | Xcode licence, first launch, iOS runtime (doctor says how) |
-| `mml-helper`, built by `mml rig deploy` when Xcode exists           | Turn on FileVault and the screen lock if they are off      |
+| Bun, JDK 21, Homebrew rsync, macmon, scrcpy-server (pinned)           | Install Homebrew; turn on Remote Login (General › Sharing) |
+| Android cmdline-tools, emulator, platform-tools, system image         | Accept the Android SDK licences; type the sudo password    |
+| The script for the `_mml` user and `pmset` (no sleep, lid closed)     | Sign in with an Apple ID to download Xcode (iOS only)      |
+|                                                                       | Xcode licence, first launch, iOS runtime (doctor says how) |
+| `mml-helper`, built by `mml rig deploy` when Xcode exists             | Turn on FileVault if it is off; create AVDs                |
 
 Never script around a macOS privacy prompt (TCC); tell the user which switch to flip.
 
 ## Moving a rig set up before the rename (once, not run yet)
 
 Before 2026-12-20 the project was localSim: user `_lsim`, home `/var/lsim`, command `lsim`. The
-user does these. SSH keeps working through the old `~/.lsim` include, so no new pairing is needed.
+user does these, in order. The adb key in `/var/lsim/.android` can't be replaced: a phone whose
+screen can't be used trusts it and can't accept another.
 
-1. Stop everything the old user runs. It holds port 7412, and `mml rig deploy` can't stop it:
-   `ssh rig-alpha 'cd /tmp && sudo -n -u _lsim pkill -u _lsim .'`
-2. `mml rig setup`. It stops at the `_mml` user: run the sudo script it prints.
-3. **Before anything else**, copy the old user's `.android`: the adb key the USB phones trust,
-   and the AVDs. In a terminal on the rig (it needs room for a second copy of the AVDs):
+0. **Check SSH:** `ssh rig-alpha true` must return silently. If it doesn't, clone the repo on the
+   rig, `make install` there, then `mml pair --on-rig` on the rig and `mml pair` on the Mac.
+   On each Mac, carry over its name and, if the tool made one, its SSH key:
+
+   ```bash
+   mkdir -p -m 700 ~/.mml
+   for f in callsign ssh_ed25519 ssh_ed25519.pub; do
+     if [ -f ~/.lsim/$f ]; then cp -p ~/.lsim/$f ~/.mml/; fi
+   done
+   ```
+
+1. **Back up the adb key**, in a terminal on the rig. Keep this copy for good:
+
+   ```bash
+   sudo sh -c 'umask 077; mkdir -p /var/root/adbkey-backup &&
+     cp -p /var/lsim/.android/adbkey* /var/root/adbkey-backup/'
+   ```
+
+2. **Stop everything the old user runs.** It holds port 7412, and `mml rig deploy` can't stop it.
+   The second command must print nothing:
+
+   ```bash
+   ssh rig-alpha 'cd /tmp && sudo -n -u _lsim pkill -u _lsim .'
+   ssh rig-alpha 'pgrep -u _lsim -l'
+   ```
+
+3. `mml rig setup`. It stops at the `_mml` user: run the sudo script it prints.
+4. **Before any deploy**, copy the old `.android` (the adb key and the AVDs), in a terminal on the
+   rig. It needs room for a second copy of the AVDs. `cmp` must print nothing:
 
    ```bash
    sudo sh -c 'cp -Rp /var/lsim/.android /var/mml/ &&
      chown -R _mml:_mml /var/mml/.android &&
      sed -i "" "s,/var/lsim,/var/mml,g" /var/mml/.android/avd/*.ini'
+   sudo cmp /var/lsim/.android/adbkey /var/mml/.android/adbkey
    ```
 
-4. `mml rig setup` again, which ends by pinning (`mml pin --as <name>` if this Mac had its own
-   name), then `mml rig deploy --source emulator` and `mml open`.
-5. Create iOS simulators again: they were in `_lsim`'s device set.
+   Deployed too early? `_mml`'s adb server holds a new key: do this copy, then
+   `ssh rig-alpha 'cd /tmp && sudo -n -u _mml pkill adb'`.
+5. `mml rig setup` again until it says Rig ready. It ends by pinning. Then
+   `mml rig deploy --source emulator` and `mml open`. With a second Mac on the network, use
+   `mml pin --lan` before the deploy, `mml pin --lan` on the second Mac too, and deploy with `--lan`
+   last.
+6. Create iOS simulators again: they were in `_lsim`'s device set.
 
-Keep `_lsim` and `/var/lsim` until the phone, an emulator and a simulator all open. Only then
-remove them, with `/etc/sudoers.d/lsim`, `/Users/Shared/localsim` and `~/.lsim` on both Macs (take
-its `Include` line out of `~/.ssh/config` only after `mml pair` has written the new one).
+**If the phone shows as unauthorised, stop and delete nothing.**
+
+Before removing anything old, all of these must hold:
+
+- The phone still opens after a restart of the rig and a new deploy, so nothing from `_lsim` is
+  answering for it.
+- Each AVD has booted cold once: its snapshots and `hardware-qemu.ini` can still point at `/var/lsim`.
+- A simulator opens.
+- `ssh rig-alpha true` works with any `~/.lsim` `Include` line commented out of `~/.ssh/config`.
+- The old audit log is kept: `sudo cp -p /var/lsim/.lsim/audit.log /var/root/lsim-audit.log`.
+
+Then remove `_lsim`, `/var/lsim`, `/etc/sudoers.d/lsim` and `/Users/Shared/localsim` on the rig, and
+`~/.lsim` on each Mac. Never remove `/var/root/adbkey-backup`.
 
 ## Traps
 

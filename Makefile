@@ -9,6 +9,9 @@ install: setup
 	@printf '#!/bin/sh\nexec bun "%s/apps/cli/src/index.ts" "$$@"\n' "$(CURDIR)" > $(HOME)/.local/bin/mml
 	@chmod +x $(HOME)/.local/bin/mml
 	@echo "mml -> $(HOME)/.local/bin/mml (runs this checkout)"
+	@case ":$$PATH:" in *":$(HOME)/.local/bin:"*) ;; *) \
+		echo "~/.local/bin is not on your PATH yet. Run this, then open a new terminal:"; \
+		echo "  echo 'export PATH=\"\$$HOME/.local/bin:\$$PATH\"' >> ~/.zshrc" ;; esac
 
 check:
 	bun run check

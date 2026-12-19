@@ -21,16 +21,24 @@ const AVD_CMD =
  * The whole path from two Macs to a running device, with a tick wherever the dashboard
  * knows a step is done. Shown beside an empty or offline state so nothing is a dead end.
  */
-export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
+export function SetupGuide({ seen }: { seen: SetupSeen }) {
   const steps: Step[] = [
     {
       title: "Connect the two Macs",
       body: (
         <>
-          Thunderbolt cable, Thunderbolt Bridge on both, fixed addresses. Put the rig's bridge
-          address as <code>HostName</code> under{" "}
-          <code>Host {rig === "the rig" ? "<rig name>" : rig}</code> in <code>~/.ssh/config</code>,
-          and turn on Remote Login on the rig.
+          Plug in a Thunderbolt cable, install mac-mobile-lab on both Macs, and turn on Remote Login
+          on the rig. Pairing sets up the rest of the link.
+        </>
+      ),
+      done: seen.linked,
+    },
+    {
+      title: "Pair this Mac and the rig",
+      body: (
+        <>
+          <code>mml pair --on-rig</code> on the rig, then <code>mml pair</code> here, and type the 6
+          digits on the rig. Each Mac keeps its own key.
         </>
       ),
       done: seen.linked,
@@ -39,20 +47,9 @@ export function SetupGuide({ rig, seen }: { rig: string; seen: SetupSeen }) {
       title: "Prepare the rig",
       body: (
         <>
-          <code>mml rig setup</code> installs Homebrew, Bun, a JDK, the Android SDK and the{" "}
-          <code>_mml</code> user, and keeps the rig awake. Then <code>mml doctor</code>. It lists
-          the few things only you can do at the rig (SDK licences, sudo once, FileVault). For iOS
-          simulators, install Xcode on the rig too.
-        </>
-      ),
-      done: seen.linked,
-    },
-    {
-      title: "Pin this Mac and the rig",
-      body: (
-        <>
-          <code>mml pin</code>: each Mac keeps its own key; only certificates cross. Pairing by six
-          digits replaces this in M1.
+          <code>mml rig setup</code> installs Bun, a JDK and the Android SDK, and stops at the few
+          things only you can do (Homebrew, SDK licences, sudo once, FileVault). Run it again until
+          it says Rig ready. For iOS simulators, install Xcode on the rig too.
         </>
       ),
       done: seen.linked,

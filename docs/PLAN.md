@@ -97,7 +97,7 @@ and wireframes: https://claude.ai/artifact/RnzZK1eH5EbDKJEefmQTwa
   checked against Xcode 27.1.
 - **A simulator counts as 10 GiB until it has run for a minute**, then as measured. Measured on
   the rig with iOS 27.0 on an iPhone 17e: 14 GB of system memory came back on shutdown after a
-  first boot, and 8 to 12 GB is held once settled, over some 280 processes. A 32 GB rig holds two.
+  first boot, and 8 to 12 GB is held once settled, over some 280 processes. 32 GB of memory holds two.
 - **Logs show installed apps only**, plus Apple's own lines inside them when they are errors.
   iOS logs about 900 lines a second on its own. `print()` does not reach the system log.
 - **Installs take a zipped `.app`**, unpacked and checked before `simctl` sees it. `file:` URLs
@@ -219,7 +219,7 @@ Canvas (page, the sum, data sources, terminal view): https://claude.ai/artifact/
 ### Open
 
 - Measure the baseline, overhead and build reserve on rig-alpha, then replace the assumptions.
-- Confirmed on rig-alpha: macmon runs as `_lsim` and reports chip, 16 GPU cores, load and
+- Confirmed on rig-alpha: macmon runs as `_lsim` and reports chip, GPU cores, load and
   temperatures. It reports no media-engine power on the rig's chip, so that tile reads "n/a".
 - The terminal view (`lsim top`) from the canvas is designed, not built.
 

@@ -620,10 +620,7 @@ export function DevicesScreen({
         // Not set up yet: the state on the left, the whole way there on the right.
         <div className={s.split}>
           {body}
-          <SetupGuide
-            rig={rig}
-            seen={{ linked: devices !== null, hasDevices: false, hasRunning: false }}
-          />
+          <SetupGuide seen={{ linked: devices !== null, hasDevices: false, hasRunning: false }} />
         </div>
       )}
     </main>

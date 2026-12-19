@@ -61,10 +61,7 @@ export function RigsScreen({ visible }: { visible: boolean }) {
       <main className={s.page}>
         <div className={s.split}>
           <RigOffline rig={rig?.rig ?? name} reason={reason} lastSeen={lastSeen} retry={poll} />
-          <SetupGuide
-            rig={rig?.rig ?? name}
-            seen={{ linked: false, hasDevices: false, hasRunning: false }}
-          />
+          <SetupGuide seen={{ linked: false, hasDevices: false, hasRunning: false }} />
         </div>
       </main>
     );
@@ -156,8 +153,8 @@ export function RigsScreen({ visible }: { visible: boolean }) {
               </table>
             </div>
             <p className={s.dim}>
-              Pairing by six-digit comparison arrives in M1; today <code>mml pin</code> pins the two
-              Macs.
+              To add a Mac, run <code>mml pair --on-rig</code> on the rig and <code>mml pair</code>{" "}
+              on that Mac.
             </p>
           </section>
 
